@@ -41,6 +41,11 @@ export function createApp(file = process.env.DB_FILE || "data/sesli.db") {
     }),
   );
   app.get("/api/health", (_req, res) => res.json({ ok: true }));
+  app.use("/downloads", (req,res,next)=>{
+    res.set("Content-Disposition",'attachment; filename="Sesli.apk"');
+    res.type("application/vnd.android.package-archive");
+    next();
+  });
   app.use(express.static(fileURLToPath(new URL("./public", import.meta.url))));
   const publish = () => io.emit("state", { rooms, users: [...users.values()] });
   io.on("connection", (socket) => {

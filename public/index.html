@@ -9,29 +9,14 @@
   </head>
   <body>
     <div class="shell">
-      <nav class="rail">
-        <a class="logo" href="/" aria-label="Sesli ana sayfa"
-          >s<span>•</span></a
-        >
-        <div class="rail-line"></div>
-        <button class="server-icon" title="Sesli Topluluğu">S</button
-        ><span class="rail-bottom">v0.1</span>
-      </nav>
+      
       <aside class="sidebar">
         <header>
-          <strong>Sesli Topluluğu</strong><span class="tag">AÇIK KAYNAK</span>
+          <strong>Sesli Topluluğu</strong>
         </header>
         <div class="sidebar-body">
-          <p class="eyebrow">SENİN BULUŞMA NOKTAN</p>
-          <h2>İyi sohbetler<br />burada başlar.</h2>
-          <p class="subtle">Bir oda seç, arkadaşlarına katıl.</p>
-
           <div id="rooms"></div>
-          <div class="tip">
-            <span>✦</span><strong>Birlikte daha güzel.</strong>
-            <p>Davet bağlantısını paylaş,<br />sohbete bir ses daha kat.</p>
-            <button id="invite">Bağlantıyı kopyala ↗</button>
-          </div>
+          <button id="invite">Davet et</button><a href="/indir.html">Uygulamayı indir</a>
         </div>
         <div class="profile">
           <div class="avatar" id="my-avatar">?</div>
@@ -54,37 +39,37 @@
         </header>
         <section class="voice-stage">
           <div class="stage-heading">
-            <span class="eyebrow">SESİNİN OLDUĞU YER</span
+            <span class="eyebrow">SES KANALI</span
             ><span id="voice-count">0 kişi seste</span>
           </div>
           <h1 id="voice-title">Sohbet Salonu</h1>
-          <p>Mikrofonunu aç. Sohbete dahil ol.</p>
+          
           <div id="voice-people" class="voice-people">
             <div class="empty-voice">♫<span>İlk ses senden gelsin.</span></div>
           </div>
-          <div class="voice-actions">
+          <div class="voice-actions"><button hidden id="share">Ekran paylaş</button>
             <button id="join-voice" class="primary">
               ♫ &nbsp; Sesli sohbete katıl</button
             ><button id="mute" hidden>Mikrofonu kapat</button
             ><button id="deafen" hidden>Sesi kapat</button
             ><button id="leave-voice" class="danger" hidden>Ayrıl</button>
           </div>
-          <select id="quality" aria-label="Yayın kalitesi">
+          <details class="audio-settings"><summary>Ses ve yayın ayarları</summary><select id="quality" aria-label="Yayın kalitesi">
             <option value="720">720p · 60 FPS</option>
             <option value="1080">1080p · 60 FPS</option>
           </select>
-          <button hidden id="share">Ekran paylaş</button>
+
           <label
             ><input type="checkbox" checked id="noise" /> Gürültü
             engelleme</label
           >
-          <div id="screens"></div>
+</details>          <div id="screens"></div>
           <div id="voice-status" aria-live="polite"></div>
         </section>
         <section class="chat">
           <div class="chat-heading">
             <strong><span class="hash">#</span> metin kanalı</strong
-            ><span>Bir merhaba ile başlar.</span>
+            >
           </div>
           <div
             id="messages"
@@ -102,9 +87,7 @@
               aria-label="Mesaj"
             /><button aria-label="Mesaj gönder">➤</button>
           </form>
-          <div class="composer-note">
-            Enter ile gönder <span>İyi ki buradasın ✦</span>
-          </div>
+          
         </section>
       </main>
       <aside class="members">
@@ -112,11 +95,7 @@
           ODADAKİLER <span id="member-count">0</span>
         </div>
         <div id="members"></div>
-        <div class="open-source">
-          <span>◉</span><strong>Sesli, hepimizin.</strong>
-          <p>Özgür yazılım. Gerçek bağlantılar.</p>
-          <span class="license">MIT LICENSE ↗</span>
-        </div>
+        
       </aside>
     </div>
     <dialog id="welcome">
