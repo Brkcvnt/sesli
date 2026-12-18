@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#13151b" />
+    <title>Sesli — Bir araya gel.</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <nav class="rail">
+        <a class="logo" href="/" aria-label="Sesli ana sayfa"
+          >s<span>•</span></a
+        >
+        <div class="rail-line"></div>
+        <button class="server-icon" title="Sesli Topluluğu">S</button
+        ><span class="rail-bottom">v0.1</span>
+      </nav>
+      <aside class="sidebar">
+        <header>
+          <strong>Sesli Topluluğu</strong><span class="tag">AÇIK KAYNAK</span>
+        </header>
+        <div class="sidebar-body">
+          <p class="eyebrow">SENİN BULUŞMA NOKTAN</p>
+          <h2>İyi sohbetler<br />burada başlar.</h2>
+          <p class="subtle">Bir oda seç, arkadaşlarına katıl.</p>
+
+          <div id="rooms"></div>
+          <div class="tip">
+            <span>✦</span><strong>Birlikte daha güzel.</strong>
+            <p>Davet bağlantısını paylaş,<br />sohbete bir ses daha kat.</p>
+            <button id="invite">Bağlantıyı kopyala ↗</button>
+          </div>
+        </div>
+        <div class="profile">
+          <div class="avatar" id="my-avatar">?</div>
+          <div>
+            <strong id="my-name">Misafir</strong
+            ><small id="connection">Bağlanıyor…</small>
+          </div>
+          <button id="rename" title="Adını değiştir">✎</button>
+        </div>
+      </aside>
+      <main>
+        <header class="topbar">
+          <div>
+            <span class="hash">#</span
+            ><strong id="room-title">Sohbet Salonu</strong
+            ><span class="divider"></span
+            ><span id="room-description">Günün nasıl geçti?</span>
+          </div>
+          <span class="live-dot">Canlı</span>
+        </header>
+        <section class="voice-stage">
+          <div class="stage-heading">
+            <span class="eyebrow">SESİNİN OLDUĞU YER</span
+            ><span id="voice-count">0 kişi seste</span>
+          </div>
+          <h1 id="voice-title">Sohbet Salonu</h1>
+          <p>Mikrofonunu aç. Sohbete dahil ol.</p>
+          <div id="voice-people" class="voice-people">
+            <div class="empty-voice">♫<span>İlk ses senden gelsin.</span></div>
+          </div>
+          <div class="voice-actions">
+            <button id="join-voice" class="primary">
+              ♫ &nbsp; Sesli sohbete katıl</button
+            ><button id="mute" hidden>Mikrofonu kapat</button
+            ><button id="deafen" hidden>Sesi kapat</button
+            ><button id="leave-voice" class="danger" hidden>Ayrıl</button>
+          </div>
+          <select id="quality" aria-label="Yayın kalitesi">
+            <option value="720">720p · 60 FPS</option>
+            <option value="1080">1080p · 60 FPS</option>
+          </select>
+          <button hidden id="share">Ekran paylaş</button>
+          <label
+            ><input type="checkbox" checked id="noise" /> Gürültü
+            engelleme</label
+          >
+          <div id="screens"></div>
+          <div id="voice-status" aria-live="polite"></div>
+        </section>
+        <section class="chat">
+          <div class="chat-heading">
+            <strong><span class="hash">#</span> metin kanalı</strong
+            ><span>Bir merhaba ile başlar.</span>
+          </div>
+          <div
+            id="messages"
+            role="log"
+            aria-label="Mesajlar"
+            aria-live="polite"
+          ></div>
+          <form id="message-form">
+            <span class="compose-icon">＋</span
+            ><input
+              id="message"
+              maxlength="2000"
+              placeholder="Odaya bir mesaj bırak…"
+              autocomplete="off"
+              aria-label="Mesaj"
+            /><button aria-label="Mesaj gönder">➤</button>
+          </form>
+          <div class="composer-note">
+            Enter ile gönder <span>İyi ki buradasın ✦</span>
+          </div>
+        </section>
+      </main>
+      <aside class="members">
+        <div class="members-title">
+          ODADAKİLER <span id="member-count">0</span>
+        </div>
+        <div id="members"></div>
+        <div class="open-source">
+          <span>◉</span><strong>Sesli, hepimizin.</strong>
+          <p>Özgür yazılım. Gerçek bağlantılar.</p>
+          <span class="license">MIT LICENSE ↗</span>
+        </div>
+      </aside>
+    </div>
+    <dialog id="welcome">
+      <form id="name-form">
+        <div class="welcome-logo">s<span>•</span></div>
+        <p class="eyebrow">SESLİ'YE HOŞ GELDİN</p>
+        <h2>Sesine bir isim ver.</h2>
+        <p>Arkadaşların seni hangi isimle görsün?</p>
+        <input
+          id="name-input"
+          minlength="1"
+          maxlength="24"
+          required
+          placeholder="Görünen adın"
+          autocomplete="nickname"
+          aria-label="Görünen adın"
+        /><button class="primary">Sohbete başla →</button
+        ><small>Hesap gerektirmez. Bir isim yeter.</small>
+      </form>
+    </dialog>
+    <div id="toast" role="status"></div>
+    <script src="/socket.io/socket.io.js"></script>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

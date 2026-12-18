@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: sesli-brkcvnt
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/health

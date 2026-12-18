@@ -1,0 +1,65 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { io as client } from "socket.io-client";
+import { createApp } from "../server.js";
+const once = (s, event) => new Promise((resolve) => s.once(event, resolve));
+test(
+  "oda izolasyonu, geçmiş, ses sinyali ve ayrılma",
+  { timeout: 10000 },
+  async (t) => {
+    const { server, io } = createApp(":memory:");
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    const url = `http://127.0.0.1:${server.address().port}`;
+    const clients = [];
+    t.after(async () => {
+      clients.forEach((c) => c.disconnect());
+      await new Promise((r) => io.close(r));
+    });
+    async function user(name, room) {
+      const response = await fetch(url + "/api/account/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, password: "test-password-123" }),
+      });
+      const c = client(url, {
+        extraHeaders: {
+          Cookie: response.headers.get("set-cookie").split(";")[0],
+        },
+        forceNew: true,
+      });
+      clients.push(c);
+      await once(c, "connect");
+      await c.emitWithAck("register", name);
+      await c.emitWithAck("join", room);
+      return c;
+    }
+    const a = await user("Burak", "lounge"),
+      b = await user("Dost", "lounge"),
+      c = await user("Diğer", "gaming");
+    let leaked = false;
+    c.on("message", () => (leaked = true));
+    const message = once(b, "message");
+    await a.emitWithAck("message", "<script>test</script>");
+    assert.equal((await message).body, "<script>test</script>");
+    const history = await b.emitWithAck("join", "lounge");
+    assert.equal(history.length, 1);
+    assert.equal(leaked, false);
+    await a.emitWithAck("voice", "salon");
+    await b.emitWithAck("voice", "salon");
+    const signal = once(b, "signal");
+    a.emit("signal", {
+      to: b.id,
+      data: { description: { type: "offer", sdp: "test" } },
+    });
+    assert.equal((await signal).from, a.id);
+    const next = once(a, "state");
+    await b.emitWithAck("join", "gaming");
+    const state = await next;
+    assert.equal(state.users.find((u) => u.id === b.id).voice, true);
+    assert.equal(
+      (await fetch(url + "/api/health").then((r) => r.json())).ok,
+      true,
+    );
+    assert.match(await fetch(url).then((r) => r.text()), /Sesli/);
+  },
+);
