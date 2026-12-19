@@ -7,7 +7,7 @@ test(
   "oda izolasyonu, geçmiş, ses sinyali ve ayrılma",
   { timeout: 10000 },
   async (t) => {
-    const { server, io } = createApp(":memory:");
+    const { server, io } = await createApp(":memory:");
     await new Promise((r) => server.listen(0, "127.0.0.1", r));
     const url = `http://127.0.0.1:${server.address().port}`;
     const clients = [];
@@ -18,11 +18,15 @@ test(
     async function user(name, room) {
       const response = await fetch(url + "/api/account/signup", {
         method: "POST",
-        headers: { Origin: `http://127.0.0.1:${server.address().port}`, "Content-Type": "application/json" },
+        headers: {
+          Origin: `http://127.0.0.1:${server.address().port}`,
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({ name, password: "test-password-123" }),
       });
       const c = client(url, {
-        extraHeaders: { Origin: `http://127.0.0.1:${server.address().port}`,
+        extraHeaders: {
+          Origin: `http://127.0.0.1:${server.address().port}`,
           Cookie: response.headers.get("set-cookie").split(";")[0],
         },
         forceNew: true,
@@ -37,8 +41,18 @@ test(
       b = await user("Dost", "lounge"),
       c = await user("Diğer", "gaming");
     let leaked = false;
-    assert.equal((await a.emitWithAck("profile", { status: "dnd", avatar: "" })).status, "dnd");
-    assert.ok((await a.emitWithAck("profile", { status: "online", avatar: "data:image/svg+xml;base64,PHN2Zz4=" })).error);
+    assert.equal(
+      (await a.emitWithAck("profile", { status: "dnd", avatar: "" })).status,
+      "dnd",
+    );
+    assert.ok(
+      (
+        await a.emitWithAck("profile", {
+          status: "online",
+          avatar: "data:image/svg+xml;base64,PHN2Zz4=",
+        })
+      ).error,
+    );
     assert.equal((await b.emitWithAck("profile", null)).status, "online");
     c.on("message", () => (leaked = true));
     const message = once(b, "message");
@@ -46,15 +60,46 @@ test(
     assert.equal((await message).body, "<script>test</script>");
     const history = await b.emitWithAck("join", "lounge");
     assert.equal(history.length, 1);
-    assert.ok((await c.emitWithAck("reactMessage", { id: history[0].id, emoji: "👍" })).error);
-    assert.deepEqual(await b.emitWithAck("reactMessage", { id: history[0].id, emoji: "👍" }), {});
-    assert.equal((await b.emitWithAck("join", "lounge"))[0].reactions[0].count, 1);
+    assert.ok(
+      (await c.emitWithAck("reactMessage", { id: history[0].id, emoji: "👍" }))
+        .error,
+    );
+    assert.deepEqual(
+      await b.emitWithAck("reactMessage", { id: history[0].id, emoji: "👍" }),
+      {},
+    );
+    assert.equal(
+      (await b.emitWithAck("join", "lounge"))[0].reactions[0].count,
+      1,
+    );
     await b.emitWithAck("reactMessage", { id: history[0].id, emoji: "👍" });
-    assert.equal((await b.emitWithAck("join", "lounge"))[0].reactions.length, 0);
-    assert.ok((await c.emitWithAck("editMessage", { id: history[0].id, body: "yetkisiz" })).error);
-    assert.deepEqual(await a.emitWithAck("editMessage", { id: history[0].id, body: "Düzenlenen mesaj" }), {});
-    assert.equal((await b.emitWithAck("join", "lounge"))[0].body, "Düzenlenen mesaj");
-    assert.equal(await b.timeout(1000).emitWithAck("join", "silinmis-kanal"), null);
+    assert.equal(
+      (await b.emitWithAck("join", "lounge"))[0].reactions.length,
+      0,
+    );
+    assert.ok(
+      (
+        await c.emitWithAck("editMessage", {
+          id: history[0].id,
+          body: "yetkisiz",
+        })
+      ).error,
+    );
+    assert.deepEqual(
+      await a.emitWithAck("editMessage", {
+        id: history[0].id,
+        body: "Düzenlenen mesaj",
+      }),
+      {},
+    );
+    assert.equal(
+      (await b.emitWithAck("join", "lounge"))[0].body,
+      "Düzenlenen mesaj",
+    );
+    assert.equal(
+      await b.timeout(1000).emitWithAck("join", "silinmis-kanal"),
+      null,
+    );
     assert.equal((await b.emitWithAck("join", "lounge")).length, 1);
     assert.equal(leaked, false);
     await a.emitWithAck("voice", "salon");

@@ -6,6 +6,8 @@ using System.Reflection;
 using System.Threading;
 using System.Text.Json;
 using System.Threading.Tasks;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
@@ -15,6 +17,7 @@ using NAudio.CoreAudioApi;
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("windows10.0.20348")]
 
 class Sesli : Form {
+    [DllImport("kernel32.dll")] static extern bool AttachConsole(uint processId);
     const string Origin = "https://sesli-brkcvnt.onrender.com";
     readonly WebView2 web = new WebView2();
     WasapiRecorder capture;
@@ -24,7 +27,7 @@ class Sesli : Form {
     int queuedBytes;
     readonly System.Windows.Forms.Timer audioPump = new System.Windows.Forms.Timer { Interval = 20 };
     [STAThread] static void Main(string[] args) {
-        if (args.Length == 1 && args[0] == "--version") { Console.WriteLine(Assembly.GetExecutingAssembly().GetName().Version); return; }
+        if (args.Length == 1 && args[0] == "--version") { AttachConsole(unchecked((uint)-1)); Console.WriteLine(Assembly.GetExecutingAssembly().GetName().Version); return; }
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348)) { MessageBox.Show("Windows 11 veya Windows build 20348 ve sonrası gerekli.", "Sesli"); return; }
         if (args.Length == 1 && args[0] == "--self-test") {
             try {
@@ -57,10 +60,10 @@ class Sesli : Form {
                 var environment = await CoreWebView2Environment.CreateAsync(null, profile);
                 await web.EnsureCoreWebView2Async(environment);
                 web.CoreWebView2.NavigationStarting += (s, e) => {
-                    StopAudio();
-                    if (!IsTrusted(e.Uri)) e.Cancel = true;
+                    if (IsTrusted(e.Uri)) StopAudio();
+                    else { e.Cancel = true; if (e.IsUserInitiated) OpenExternal(e.Uri); }
                 };
-                web.CoreWebView2.NewWindowRequested += (s, e) => { e.Handled = true; };
+                web.CoreWebView2.NewWindowRequested += (s, e) => { e.Handled = true; if (e.IsUserInitiated) OpenExternal(e.Uri); };
                 web.CoreWebView2.WebMessageReceived += OnMessage;
                 await web.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync("window.sesliDesktopAudio = true;");
                 web.Source = new Uri(Origin);
@@ -73,6 +76,12 @@ class Sesli : Form {
     static bool IsTrusted(string address) {
         Uri uri;
         return Uri.TryCreate(address, UriKind.Absolute, out uri) && uri.GetLeftPart(UriPartial.Authority) == Origin;
+    }
+    static void OpenExternal(string address) {
+        if (Uri.TryCreate(address, UriKind.Absolute, out var uri) && (uri.Scheme == "https" || uri.Scheme == "http")) {
+            try { Process.Start(new ProcessStartInfo(uri.ToString()) { UseShellExecute = true }); }
+            catch (Exception) { MessageBox.Show("Bağlantı tarayıcıda açılamadı.", "Sesli"); }
+        }
     }
     void Send(object value) {
         if (!IsDisposed && web.CoreWebView2 != null && web.Source != null && IsTrusted(web.Source.ToString()))

@@ -12,7 +12,7 @@ if (-not $dotnet) { throw '.NET 9 SDK gerekli.' }
 & $dotnet publish (Join-Path $PSScriptRoot 'Sesli.csproj') -c Release -o $output --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Windows uygulaması derlenemedi.' }
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $output
-Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/naudio/NAudio/v3.0.0/LICENSE' -OutFile (Join-Path $output 'NAudio-LICENSE.txt')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'NAudio-LICENSE.txt') -Destination $output
 $nuget = $env:NUGET_PACKAGES
 if (-not $nuget) { $nuget = Join-Path $env:USERPROFILE '.nuget/packages' }
 Copy-Item -LiteralPath (Join-Path $nuget 'microsoft.web.webview2/1.0.2903.40/LICENSE.txt') -Destination (Join-Path $output 'WebView2-LICENSE.txt')

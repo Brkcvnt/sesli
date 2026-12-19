@@ -25,12 +25,19 @@ test("iki katılımcı mesajlaşır ve gerçek WebRTC bağlantısı kurar", asyn
   await a.locator("#message-form").evaluate((form) => form.requestSubmit());
   await expect(b.locator("#messages")).toContainText("Merhaba dost!");
   for (const page of [a, b]) {
-    await page.locator("#rooms .room").filter({ hasText: "Sohbet Salonu" }).click();
+    await page
+      .locator("#rooms .room")
+      .filter({ hasText: "Sohbet Salonu" })
+      .click();
     await expect(page.locator("#leave-voice")).toBeVisible();
-    await expect(page.locator("#noise-status")).toHaveText("Gelişmiş gürültü engelleme açık (RNNoise).");
+    await expect(page.locator("#noise-status")).toHaveText(
+      "Gelişmiş gürültü engelleme açık (RNNoise).",
+    );
   }
   await expect(a.locator("#voice-count")).toHaveText("2 kişi seste");
-  await expect(a.getByRole("group", { name: "Sohbet Salonu katılımcıları" })).toContainText("Dost");
+  await expect(
+    a.getByRole("group", { name: "Sohbet Salonu katılımcıları" }),
+  ).toContainText("Dost");
   await expect
     .poll(() =>
       b.evaluate(() =>
@@ -52,12 +59,20 @@ test("iki katılımcı mesajlaşır ve gerçek WebRTC bağlantısı kurar", asyn
   await b.evaluate(() => {
     window.unchangedLists = 0;
     const observer = new MutationObserver(() => window.unchangedLists++);
-    observer.observe(document.getElementById("servers"), { childList: true, subtree: true });
-    observer.observe(document.getElementById("friend-list"), { childList: true, subtree: true });
+    observer.observe(document.getElementById("servers"), {
+      childList: true,
+      subtree: true,
+    });
+    observer.observe(document.getElementById("friend-list"), {
+      childList: true,
+      subtree: true,
+    });
   });
   await a.keyboard.press("Control+m");
   await expect(b.locator("#voice-people")).toContainText("sessiz");
-  await expect(b.locator("#rooms .channel-member.is-muted")).toContainText("Burak");
+  await expect(b.locator("#rooms .channel-member.is-muted")).toContainText(
+    "Burak",
+  );
   expect(await b.evaluate(() => window.unchangedLists)).toBe(0);
   await expect(b.locator("#network-status")).toContainText(/Ping \d+ ms/);
   await a.getByRole("button", { name: /oyun/ }).click();

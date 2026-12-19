@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { TOTP, Secret } from "otpauth";
 import { createApp } from "../server.js";
 test("2FA, çıkış ve hesap silme", async (t) => {
-  const { server, io } = createApp(":memory:");
+  const { server, io } = await createApp(":memory:");
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => io.close());
   let cookie = "";
@@ -12,7 +12,11 @@ test("2FA, çıkış ve hesap silme", async (t) => {
       "http://127.0.0.1:" + server.address().port + "/api/account/" + action,
       {
         method: "POST",
-        headers: { Origin: `http://127.0.0.1:${server.address().port}`, cookie, "Content-Type": "application/json" },
+        headers: {
+          Origin: `http://127.0.0.1:${server.address().port}`,
+          cookie,
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
           name: "Deneme",
           password: "123456",
@@ -40,18 +44,26 @@ test("2FA, çıkış ve hesap silme", async (t) => {
 });
 
 test("kısa parola, parola değiştirme ve kaldırılan kurtarma işlemi", async (t) => {
-  const { server, io } = createApp(":memory:");
+  const { server, io } = await createApp(":memory:");
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => io.close());
   let cookie = "";
   async function call(action, password, status = 200, next) {
-    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/account/${action}`, {
-      method: "POST",
-      headers: { Origin: `http://127.0.0.1:${server.address().port}`, cookie, "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "KisaParola", password, next }),
-    });
+    const res = await fetch(
+      `http://127.0.0.1:${server.address().port}/api/account/${action}`,
+      {
+        method: "POST",
+        headers: {
+          Origin: `http://127.0.0.1:${server.address().port}`,
+          cookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ name: "KisaParola", password, next }),
+      },
+    );
     assert.equal(res.status, status);
-    if (res.headers.has("set-cookie")) cookie = res.headers.get("set-cookie").split(";")[0];
+    if (res.headers.has("set-cookie"))
+      cookie = res.headers.get("set-cookie").split(";")[0];
     return res.json();
   }
   await call("signup", "", 400);

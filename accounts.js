@@ -1,4 +1,4 @@
-import { openDatabase, secretVault } from "./storage.js";
+import { openDatabase, openPostgres, secretVault } from "./storage.js";
 import { randomBytes, createHash } from "node:crypto";
 import { parseCookie } from "cookie";
 import argon from "argon2";
@@ -14,55 +14,96 @@ const token = (req) =>
 const lifetime = 86400000 * 7;
 const dummyPassword = argon.hash(randomBytes(32));
 export const trustedOrigin = (req) => {
-  const expected = process.env.PUBLIC_URL || `${req.secure ? "https" : "http"}://${req.headers.host}`;
-  try { return req.headers.origin === new URL(expected).origin; } catch { return false; }
+  const expected =
+    process.env.PUBLIC_URL ||
+    `${req.secure ? "https" : "http"}://${req.headers.host}`;
+  try {
+    return req.headers.origin === new URL(expected).origin;
+  } catch {
+    return false;
+  }
 };
 
-export function accounts(app, io, file) {
-  const db = openDatabase(file);
+export async function accounts(app, io, file) {
+  const remote = /^postgres(?:ql)?:\/\//.test(file);
+  if (remote && !process.env.SESLI_MASTER_KEY)
+    throw Error("PostgreSQL için kalıcı SESLI_MASTER_KEY gerekli.");
+  const db = remote ? await openPostgres(file) : openDatabase(file);
   const vault = secretVault(file);
-  db.exec(`PRAGMA secure_delete=ON;
- CREATE TABLE IF NOT EXISTS accounts(name TEXT PRIMARY KEY, password TEXT, secret TEXT, last INTEGER DEFAULT -1);
+  await db.exec(`
+ CREATE TABLE IF NOT EXISTS accounts(name TEXT PRIMARY KEY, password TEXT, secret TEXT, last BIGINT DEFAULT -1);
  CREATE TABLE IF NOT EXISTS admins(name TEXT PRIMARY KEY REFERENCES accounts(name) ON DELETE CASCADE);
  CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,name TEXT UNIQUE);
  `);
-  if (db.prepare("PRAGMA table_info(accounts)").all().some((c) => c.name === "recovery"))
-    db.exec("ALTER TABLE accounts DROP COLUMN recovery");
-  db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS account_name_nocase ON accounts(name COLLATE NOCASE);
+  if ((await db.columns("accounts")).includes("recovery"))
+    await db.exec("ALTER TABLE accounts DROP COLUMN recovery");
+  await db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS account_name_nocase ON accounts(lower(name));
     CREATE TABLE IF NOT EXISTS sessions(
       key TEXT PRIMARY KEY, name TEXT NOT NULL REFERENCES accounts(name) ON DELETE CASCADE,
-      created INTEGER NOT NULL, until INTEGER NOT NULL, pending TEXT);
+      created BIGINT NOT NULL, until BIGINT NOT NULL, pending TEXT);
     CREATE INDEX IF NOT EXISTS session_name ON sessions(name);
     CREATE INDEX IF NOT EXISTS session_until ON sessions(until);`);
-  for (const row of db.prepare("SELECT name,secret FROM accounts WHERE secret IS NOT NULL").all()) {
-    if (!row.secret.startsWith("v1:")) db.prepare("UPDATE accounts SET secret=? WHERE name=?").run(vault.seal(row.secret), row.name);
+  for (const row of await db
+    .prepare("SELECT name,secret FROM accounts WHERE secret IS NOT NULL")
+    .all()) {
+    if (!row.secret.startsWith("v1:"))
+      await db
+        .prepare("UPDATE accounts SET secret=? WHERE name=?")
+        .run(vault.seal(row.secret), row.name);
     else vault.open(row.secret); // Fail before serving if the stored key cannot be decrypted.
   }
-  db.prepare("DELETE FROM sessions WHERE until<=?").run(Date.now());
+  await db.prepare("DELETE FROM sessions WHERE until<=?").run(Date.now());
   const sessions = new Map();
-  for (const row of db.prepare("SELECT * FROM sessions").all()) sessions.set(row.key, { ...row, pending: row.pending ? vault.open(row.pending) : undefined });
-  const save = (key, session) => {
+  for (const row of await db.prepare("SELECT * FROM sessions").all())
+    sessions.set(row.key, {
+      ...row,
+      pending: row.pending ? vault.open(row.pending) : undefined,
+    });
+  const save = async (key, session) => {
+    await db
+      .prepare(
+        `INSERT INTO sessions(key,name,created,until,pending) VALUES(?,?,?,?,?)
+      ON CONFLICT(key) DO UPDATE SET pending=excluded.pending`,
+      )
+      .run(
+        key,
+        session.name,
+        session.created,
+        session.until,
+        session.pending ? vault.seal(session.pending) : null,
+      );
     sessions.set(key, session);
-    db.prepare(`INSERT INTO sessions(key,name,created,until,pending) VALUES(?,?,?,?,?)
-      ON CONFLICT(key) DO UPDATE SET pending=excluded.pending`).run(key, session.name, session.created, session.until, session.pending ? vault.seal(session.pending) : null);
   };
-  function revoke(key) {
+  async function revoke(key) {
     sessions.delete(key);
-    db.prepare("DELETE FROM sessions WHERE key=?").run(key);
+    await db.prepare("DELETE FROM sessions WHERE key=?").run(key);
     io.in("session:" + key).disconnectSockets(true);
   }
   const timer = setInterval(() => {
-    for (const [key, s] of sessions) if (s.until < Date.now()) revoke(key);
+    for (const [key, s] of sessions)
+      if (s.until < Date.now())
+        revoke(key).catch(() =>
+          console.error("Süresi dolan oturum silinemedi."),
+        );
   }, 30000);
   timer.unref();
   io.httpServer.once("close", () => clearInterval(timer));
-  const cookieOptions = (req) => ({ httpOnly: true, sameSite: "strict", path: "/", secure: !!(req.secure || process.env.PUBLIC_URL?.startsWith("https://")) });
-  app.locals.identity = (req) => { const session = sessions.get(token(req)); return session?.until > Date.now() ? session.name : null; };
+  const cookieOptions = (req) => ({
+    httpOnly: true,
+    sameSite: "strict",
+    path: "/",
+    secure: !!(req.secure || process.env.PUBLIC_URL?.startsWith("https://")),
+  });
+  app.locals.identity = (req) => {
+    const session = sessions.get(token(req));
+    return session?.until > Date.now() ? session.name : null;
+  };
   app.use(
     helmet({
       contentSecurityPolicy: {
         directives: {
-          mediaSrc: ["'self'", "blob:"], connectSrc: ["'self'"],
+          mediaSrc: ["'self'", "blob:"],
+          connectSrc: ["'self'"],
           scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
         },
       },
@@ -83,7 +124,8 @@ export function accounts(app, io, file) {
       res.status(400).json({ error });
     if (
       !req.is("application/json") ||
-      req.headers["sec-fetch-site"] === "cross-site" || !trustedOrigin(req)
+      req.headers["sec-fetch-site"] === "cross-site" ||
+      !trustedOrigin(req)
     )
       return fail();
     const action = req.params.action,
@@ -92,10 +134,12 @@ export function accounts(app, io, file) {
     const { name, password, code = "", next } = req.body || {};
     const active = session?.until > Date.now();
     const user = active ? session.name : name;
-    const read = () =>
-      db.prepare("SELECT * FROM accounts WHERE name=? COLLATE NOCASE").get(user);
+    const read = async () =>
+      await db
+        .prepare("SELECT * FROM accounts WHERE lower(name)=lower(?)")
+        .get(user);
     if (action === "logout") {
-      revoke(key);
+      await revoke(key);
       res.clearCookie("sesli", cookieOptions(req));
       return res.json({});
     }
@@ -104,7 +148,7 @@ export function accounts(app, io, file) {
         active
           ? {
               name: user,
-              mfa: !!read()?.secret,
+              mfa: !!(await read())?.secret,
               sessions: [...sessions.values()]
                 .filter((s) => s.name === user)
                 .map((s) => ({ created: s.created, current: s === session })),
@@ -122,33 +166,40 @@ export function accounts(app, io, file) {
       return fail(
         "Ad 3–24 harf, rakam, _ veya - içermeli. Parola boş olmamalı ve en fazla 128 karakter olmalı.",
       );
-    const account = read();
+    const account = await read();
     if (action === "signup" && !active) {
-      if (password.length < 6) return fail("Yeni parola 6–128 karakter olmalı.");
+      if (password.length < 6)
+        return fail("Yeni parola 6–128 karakter olmalı.");
       if (account) return fail("Bu ad kullanımda.");
       const hash = await argon.hash(password);
       if (
-        !db
-          .prepare(
-            "INSERT OR IGNORE INTO accounts(name,password) VALUES(?,?)",
-          )
-          .run(user, hash).changes
+        !(
+          await db
+            .prepare(
+              "INSERT INTO accounts(name,password) VALUES(?,?) ON CONFLICT DO NOTHING",
+            )
+            .run(user, hash)
+        ).changes
       )
         return fail("Bu ad kullanımda.");
       if (
         !process.env.PUBLIC_URL &&
-        db.prepare("SELECT count(*) AS n FROM accounts").get().n === 1
+        (await db.prepare("SELECT count(*) AS n FROM accounts").get()).n === 1
       )
-        db.prepare("INSERT INTO admins VALUES(?)").run(user);
+        await db.prepare("INSERT INTO admins VALUES(?)").run(user);
     } else {
       if (
-        !(await argon.verify(account?.password || await dummyPassword, password)) || !account ||
-        read()?.password !== account.password
+        !(await argon.verify(
+          account?.password || (await dummyPassword),
+          password,
+        )) ||
+        !account ||
+        (await read())?.password !== account.password
       )
         return fail();
       if (action !== "login" && (!active || sessions.get(key) !== session))
         return fail();
-      const current = read();
+      const current = await read();
       const verify = (secret) => {
         const delta = new TOTP({ secret: Secret.fromBase32(secret) }).validate({
           token: code,
@@ -158,12 +209,21 @@ export function accounts(app, io, file) {
       };
       if (current.secret) {
         const step = verify(vault.open(current.secret));
-        if (step === null || !db.prepare("UPDATE accounts SET last=? WHERE name=? AND last<? AND secret=?").run(step, current.name, step, current.secret).changes)
+        if (
+          step === null ||
+          !(
+            await db
+              .prepare(
+                "UPDATE accounts SET last=? WHERE name=? AND last<? AND secret=?",
+              )
+              .run(step, current.name, step, current.secret)
+          ).changes
+        )
           return fail("Yeni doğrulama kodunu gir.");
       }
       if (action === "setup" && !current.secret) {
         session.pending = new Secret().base32;
-        save(key, session);
+        await save(key, session);
         return res.json({ secret: session.pending });
       }
       if (
@@ -172,19 +232,21 @@ export function accounts(app, io, file) {
         session.pending &&
         verify(session.pending) !== null
       ) {
-        db.prepare("UPDATE accounts SET secret=?,last=? WHERE name=?").run(
-          vault.seal(session.pending),
-          verify(session.pending),
-          current.name,
-        );
+        await db
+          .prepare("UPDATE accounts SET secret=?,last=? WHERE name=?")
+          .run(
+            vault.seal(session.pending),
+            verify(session.pending),
+            current.name,
+          );
         delete session.pending;
-        save(key, session);
+        await save(key, session);
       } else if (action === "disable" && current.secret) {
-        db.prepare("UPDATE accounts SET secret=NULL,last=-1 WHERE name=?").run(
-          current.name,
-        );
+        await db
+          .prepare("UPDATE accounts SET secret=NULL,last=-1 WHERE name=?")
+          .run(current.name);
       } else if (action === "delete") {
-        db.prepare("DELETE FROM accounts WHERE name=?").run(current.name);
+        await db.prepare("DELETE FROM accounts WHERE name=?").run(current.name);
       } else if (
         action === "password" &&
         typeof next === "string" &&
@@ -194,25 +256,27 @@ export function accounts(app, io, file) {
         const hash = await argon.hash(next);
         if (
           !sessions.has(key) ||
-          !db
-            .prepare(
-              "UPDATE accounts SET password=? WHERE name=? AND password=?",
-            )
-            .run(hash, current.name, current.password).changes
+          !(
+            await db
+              .prepare(
+                "UPDATE accounts SET password=? WHERE name=? AND password=?",
+              )
+              .run(hash, current.name, current.password)
+          ).changes
         )
           return fail();
       } else if (!["login", "others"].includes(action)) return fail();
       if (action !== "login") {
         for (const [id, s] of sessions)
           if (s.name === current.name && (id !== key || action === "delete"))
-            revoke(id);
+            await revoke(id);
         return res.json({});
       }
     }
-    revoke(key);
+    await revoke(key);
     const raw = randomBytes(32).toString("hex");
-    const canonicalName = read().name;
-    save(digest(raw), {
+    const canonicalName = (await read()).name;
+    await save(digest(raw), {
       name: canonicalName,
       created: Date.now(),
       until: Date.now() + lifetime,
@@ -226,8 +290,7 @@ export function accounts(app, io, file) {
   io.use((socket, done) => {
     const key = token(socket.request),
       session = sessions.get(key);
-    if (!trustedOrigin(socket.request))
-      return done(new Error("Origin"));
+    if (!trustedOrigin(socket.request)) return done(new Error("Origin"));
     if (!session || session.until <= Date.now())
       return done(new Error("Giriş gerekli"));
     socket.data = { key, name: session.name };
@@ -246,11 +309,19 @@ export function accounts(app, io, file) {
     socket.use((packet, next) => {
       if (budget.allow(packet[0])) return next();
       const ack = packet.at(-1);
-      if (typeof ack === "function") ack(packet[0] === "manage" ? "Biraz yavaşla." : { error: "Biraz yavaşla; tekrar deneyebilirsin." });
+      if (typeof ack === "function")
+        ack(
+          packet[0] === "manage"
+            ? "Biraz yavaşla."
+            : { error: "Biraz yavaşla; tekrar deneyebilirsin." },
+        );
     });
     socket.once("disconnect", () => {
       if (--budget.sockets === 0) {
-        budget.cleanup = setTimeout(() => budgets.delete(socket.data.name), 60000);
+        budget.cleanup = setTimeout(
+          () => budgets.delete(socket.data.name),
+          60000,
+        );
         budget.cleanup.unref();
       }
     });

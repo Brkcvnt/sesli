@@ -13,6 +13,7 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.view.View;
+@SuppressWarnings("deprecation")
 public class Main extends Activity {
     final String origin="https://sesli-brkcvnt.onrender.com";
     PermissionRequest pending;

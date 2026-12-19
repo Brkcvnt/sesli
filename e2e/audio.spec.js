@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 
-test("RNNoise gürültüyü azaltır, kapatılabilir ve mikrofonu bırakır", async ({ page }) => {
+test("RNNoise gürültüyü azaltır, kapatılabilir ve mikrofonu bırakır", async ({
+  page,
+}) => {
   await page.goto("/");
   const result = await page.evaluate(async () => {
     const { createMicrophone } = await import("/audio.js");
@@ -11,7 +13,7 @@ test("RNNoise gürültüyü azaltır, kapatılabilir ve mikrofonu bırakır", as
     let seed = 12345;
     for (let i = 0; i < samples.length; i++) {
       seed = (seed * 16807) % 2147483647;
-      samples[i] = (seed / 2147483647 * 2 - 1) * 0.05;
+      samples[i] = ((seed / 2147483647) * 2 - 1) * 0.05;
     }
     const noise = context.createBufferSource();
     noise.buffer = buffer;
@@ -29,7 +31,11 @@ test("RNNoise gürültüyü azaltır, kapatılabilir ve mikrofonu bırakır", as
       const analyser = context.createAnalyser();
       const silence = context.createGain();
       silence.gain.value = 0;
-      context.createMediaStreamSource(microphone.stream).connect(analyser).connect(silence).connect(context.destination);
+      context
+        .createMediaStreamSource(microphone.stream)
+        .connect(analyser)
+        .connect(silence)
+        .connect(context.destination);
       const values = new Float32Array(analyser.fftSize);
       const rms = async () => {
         // Filtrenin gürültüye uyum sağlaması için ses akışını bekle.
@@ -38,7 +44,9 @@ test("RNNoise gürültüyü azaltır, kapatılabilir ve mikrofonu bırakır", as
         for (let i = 0; i < 5; i++) {
           await new Promise((resolve) => setTimeout(resolve, 50));
           analyser.getFloatTimeDomainData(values);
-          energy += values.reduce((sum, value) => sum + value * value, 0) / values.length;
+          energy +=
+            values.reduce((sum, value) => sum + value * value, 0) /
+            values.length;
         }
         return Math.sqrt(energy / 5);
       };
@@ -49,9 +57,16 @@ test("RNNoise gürültüyü azaltır, kapatılabilir ve mikrofonu bırakır", as
       const after = await rms();
       microphone.stop();
       return {
-        enhanced: microphone.enhanced, before, filtered, after,
-        inputStopped: microphone.input.getTracks().every((t) => t.readyState === "ended"),
-        outputStopped: microphone.stream.getTracks().every((t) => t.readyState === "ended"),
+        enhanced: microphone.enhanced,
+        before,
+        filtered,
+        after,
+        inputStopped: microphone.input
+          .getTracks()
+          .every((t) => t.readyState === "ended"),
+        outputStopped: microphone.stream
+          .getTracks()
+          .every((t) => t.readyState === "ended"),
       };
     } finally {
       microphone?.stop();
@@ -67,10 +82,14 @@ test("RNNoise gürültüyü azaltır, kapatılabilir ve mikrofonu bırakır", as
   expect(result.inputStopped && result.outputStopped).toBe(true);
 });
 
-test("filtre yüklenemediğinde temel filtre açıkça gösterilir", async ({ page }) => {
+test("filtre yüklenemediğinde temel filtre açıkça gösterilir", async ({
+  page,
+}) => {
   await page.route("**/audio-vendor/*.wasm", (route) => route.abort());
   await page.addInitScript(() => {
-    const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    const original = navigator.mediaDevices.getUserMedia.bind(
+      navigator.mediaDevices,
+    );
     navigator.mediaDevices.getUserMedia = async (constraints) => {
       const stream = await original(constraints);
       window.microphoneTracks = stream.getTracks();
@@ -83,9 +102,18 @@ test("filtre yüklenemediğinde temel filtre açıkça gösterilir", async ({ pa
   await page.locator("[name=password]").fill("123456");
   await page.getByRole("button", { name: "Hesap aç" }).click();
   await expect(page.locator("#connection")).toHaveText("Çevrimiçi");
-  await page.locator("#rooms .room").filter({ hasText: "Sohbet Salonu" }).click();
+  await page
+    .locator("#rooms .room")
+    .filter({ hasText: "Sohbet Salonu" })
+    .click();
   await expect(page.locator("#leave-voice")).toBeVisible();
-  await expect(page.locator("#noise-status")).toHaveText("Temel tarayıcı filtresi açık; gelişmiş filtre yüklenemedi.");
+  await expect(page.locator("#noise-status")).toHaveText(
+    "Temel tarayıcı filtresi açık; gelişmiş filtre yüklenemedi.",
+  );
   await page.locator("#leave-voice").click();
-  expect(await page.evaluate(() => window.microphoneTracks.every((t) => t.readyState === "ended"))).toBe(true);
+  expect(
+    await page.evaluate(() =>
+      window.microphoneTracks.every((t) => t.readyState === "ended"),
+    ),
+  ).toBe(true);
 });

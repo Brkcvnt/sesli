@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Açık kaynak sesli iletişim ve sohbet",
   "scripts": {
-    "start": "node server.js",
+    "start": "node --env-file-if-exists=.env server.js",
     "test": "node --test test/*.test.js",
     "test:e2e": "playwright test"
   },
@@ -19,6 +19,7 @@
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
     "otpauth": "^9.6.0",
+    "pg": "^8.23.1",
     "socket.io": "^4.8.1"
   },
   "devDependencies": {

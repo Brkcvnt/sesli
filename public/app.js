@@ -89,8 +89,21 @@ $("roles-form").onsubmit = async (event) => {
   } catch (error) { $("roles-error").textContent = error.message; }
   finally { event.submitter.disabled = false; }
 };
-const config = fetch("/api/config").then((r) => r.json());
-config.then((value) => { $("app-version").textContent = "v" + value.version; });
+let config;
+let configUntil = 0;
+function getConfig() {
+  if (!config || Date.now() >= configUntil) {
+    configUntil = Date.now() + 4 * 60 * 60000;
+    config = fetch("/api/config").then(async (response) => {
+      const value = await response.json();
+      if (!response.ok) throw Error(value.error || "Bağlantı ayarları alınamadı.");
+      $("app-version").textContent = "v" + value.version;
+      return value;
+    }).catch((error) => { config = null; throw error; });
+  }
+  return config;
+}
+getConfig().catch(() => {});
 const toast = (text) => {
   $("toast").textContent = text;
   $("toast").style.display = "block";
@@ -406,10 +419,16 @@ window.addEventListener("keydown", (event) => {
   }
 });
 $("mute").title = "Ctrl+M";
+let pendingHistory;
 function joinRoom(id) {
   if (!me) return;
   room = id;
-  socket.emit("join", id, (messages) => {
+  const request = { events: [] };
+  pendingHistory = request;
+  socket.timeout(10000).emit("join", id, (error, messages) => {
+    if (pendingHistory !== request) return;
+    pendingHistory = null;
+    if (error || messages?.error) return toast("Kanal yüklenemedi; tekrar seçebilirsin.");
     if (messages === null) return joinRoom(state.rooms.find((r) => r.server === serverId && r.kind === "text")?.id || "lounge");
     if (id !== room) return;
     $("messages").replaceChildren();
@@ -422,6 +441,7 @@ function joinRoom(id) {
       $("messages").append(box);
     }
     messages.forEach(addMessage);
+    request.events.forEach((apply) => apply());
   });
 }
 socket.on("state", (next) => {
@@ -631,6 +651,7 @@ function render() {
   }
 }
 function addMessage(msg) {
+  if (msg.room && msg.room !== room || [...$("messages").children].some((el) => el.dataset.messageId === msg.id)) return;
   $("messages").querySelector(".chat-empty")?.remove();
   const row = node("div", "message");
   row.dataset.messageId = msg.id;
@@ -686,7 +707,16 @@ function addMessage(msg) {
   while ($("messages").children.length > 100) $("messages").firstChild.remove();
   $("messages").scrollTop = $("messages").scrollHeight;
 }
-socket.on("message", addMessage);
+function messageEvent(handler) {
+  return (value) => {
+    if (pendingHistory) {
+      pendingHistory.events.push(() => handler(value));
+      if (pendingHistory.events.length > 300) pendingHistory.events.shift();
+    }
+    handler(value);
+  };
+}
+socket.on("message", messageEvent(addMessage));
 $("attachment-input").onchange = async () => {
   const input = $("attachment-input"); const file = input.files[0]; if (!file) return;
   input.disabled = true;
@@ -697,17 +727,17 @@ $("attachment-input").onchange = async () => {
   } catch (error) { toast(error.message); }
   finally { input.value = ""; input.disabled = false; }
 };
-socket.on("reactions", (value) => {
+socket.on("reactions", messageEvent((value) => {
   const row = [...$("messages").children].find((el) => el.dataset.messageId === value.id);
   const counter = row?.querySelector(".reaction-count");
   if (counter) counter.textContent = value.reactions.map((r) => `${r.emoji} ${r.count}`).join(" · ");
-});
-socket.on("messageChanged", (value) => {
+}));
+socket.on("messageChanged", messageEvent((value) => {
   const row = [...$("messages").children].find((el) => el.dataset.messageId === value.id);
   if (!row) return;
   if (value.body === null) row.remove();
   else row.querySelector("p").textContent = value.body;
-});
+}));
 $("message-form").onsubmit = (e) => {
   e.preventDefault();
   const input = $("message");
@@ -850,7 +880,7 @@ function updateScreen(peer, id) {
 }
 async function makePeer(id) {
   if (peers.has(id)) return peers.get(id);
-  const { iceServers } = await config;
+  const { iceServers } = await getConfig();
   if (
     !stream ||
     !state.users.some(

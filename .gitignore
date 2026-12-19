@@ -13,5 +13,8 @@ playwright-report/
 *.idsig
 clients/windows/bin/
 clients/windows/obj/
+clients/android/.gradle/
+clients/android/build/
+clients/android/local.properties
 packages/Sesli-Kurulum.exe
 packages/Sesli-Linux.deb
