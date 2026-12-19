@@ -10,7 +10,7 @@ test("kullanıcılar sunucu oluşturur, geçiş yapar ve kendi sunucularını si
   try {
     // İlk yerel hesabın yönetici olması, normal kullanıcı senaryosunu etkilemesin.
     await aContext.request.post(url + "/api/account/signup", {
-      data: { name: "Yonetici", password: "1234" },
+      headers: { Origin: url }, data: { name: "Yonetici", password: "123456" },
     });
     await aContext.clearCookies();
     const a = await aContext.newPage();
@@ -18,7 +18,7 @@ test("kullanıcılar sunucu oluşturur, geçiş yapar ve kendi sunucularını si
     for (const [page, name] of [[a, "Sahip"], [b, "Diger"]]) {
       await page.goto(url);
       await page.locator("#name-input").fill(name);
-      await page.locator("[name=password]").fill("1234");
+      await page.locator("[name=password]").fill("123456");
       await page.getByRole("button", { name: "Hesap aç" }).click();
       await expect(page.locator("#connection")).toHaveText("Çevrimiçi");
     }

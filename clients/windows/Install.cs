@@ -4,18 +4,58 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Diagnostics;
 using System.Windows.Forms;
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
 [assembly: AssemblyVersion("0.2.0.0")]
 class Install {
+    const string RegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Sesli";
+    static string InstallDirectory { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Sesli"); } }
+    static string PayloadPath(string directory, string entry) {
+        string path = Path.GetFullPath(Path.Combine(directory, entry));
+        if (!path.StartsWith(directory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new Exception("Geçersiz paket yolu.");
+        return path;
+    }
+    static void Uninstall() {
+        string directory = InstallDirectory;
+        if (MessageBox.Show("Sesli uygulaması kaldırılsın mı? Hesap ve tarayıcı profili korunacak.", "Sesli", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+        using (var input = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload"))
+        using (var zip = new ZipArchive(input, ZipArchiveMode.Read)) {
+            foreach (var entry in zip.Entries) {
+                string path = PayloadPath(directory, entry.FullName);
+                if (!String.IsNullOrEmpty(entry.Name) && File.Exists(path)) File.Delete(path);
+            }
+        }
+        foreach (var folder in new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.Programs }) {
+            string shortcut = Path.Combine(Environment.GetFolderPath(folder), "Sesli.lnk");
+            if (File.Exists(shortcut)) File.Delete(shortcut);
+        }
+        string uninstaller = Path.Combine(directory, "Uninstall.exe");
+        if (File.Exists(uninstaller)) File.Delete(uninstaller);
+        Registry.CurrentUser.DeleteSubKeyTree(RegistryPath, false);
+        if (Directory.Exists(directory)) {
+            var folders = Directory.GetDirectories(directory, "*", SearchOption.AllDirectories);
+            Array.Sort(folders, (a,b) => b.Length.CompareTo(a.Length));
+            foreach (string folder in folders) if (Directory.GetFileSystemEntries(folder).Length == 0) Directory.Delete(folder);
+            if (Directory.GetFileSystemEntries(directory).Length == 0) Directory.Delete(directory);
+        }
+        MessageBox.Show("Sesli kaldırıldı. Hesap ve profil verileri korunuyor.", "Sesli");
+    }
     [STAThread] static void Main(string[] args) {
         if (args.Length == 1 && args[0] == "--version") return;
         try {
-            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Sesli");
+            if (args.Length == 1 && args[0] == "--uninstall") {
+                string helper = Path.Combine(Path.GetTempPath(), "Sesli-Uninstall-" + Guid.NewGuid().ToString("N") + ".exe");
+                File.Copy(Assembly.GetExecutingAssembly().Location, helper);
+                Process.Start(helper, "--remove"); return;
+            }
+            if (args.Length == 1 && args[0] == "--remove") { Uninstall(); return; }
+            string dir = InstallDirectory;
             Directory.CreateDirectory(dir);
             using (var input = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload"))
             using (var zip = new ZipArchive(input, ZipArchiveMode.Read)) {
                 foreach (var entry in zip.Entries) {
-                    string path = Path.GetFullPath(Path.Combine(dir, entry.FullName));
-                    if (!path.StartsWith(dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new Exception("Geçersiz paket yolu.");
+                    string path = PayloadPath(dir, entry.FullName);
+                    if (String.IsNullOrEmpty(entry.Name)) { Directory.CreateDirectory(path); continue; }
                     Directory.CreateDirectory(Path.GetDirectoryName(path));
                     using (var source = entry.Open()) using (var target = File.Create(path)) source.CopyTo(target);
                 }
@@ -24,7 +64,19 @@ class Install {
             dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
             foreach (var folder in new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.Programs }) {
                 dynamic shortcut = shell.CreateShortcut(Path.Combine(Environment.GetFolderPath(folder), "Sesli.lnk"));
-                shortcut.TargetPath = targetExe; shortcut.WorkingDirectory = dir; shortcut.Save();
+                try { shortcut.TargetPath = targetExe; shortcut.WorkingDirectory = dir; shortcut.Save(); }
+                finally { Marshal.FinalReleaseComObject(shortcut); }
+            }
+            Marshal.FinalReleaseComObject(shell);
+            string uninstallExe = Path.Combine(dir, "Uninstall.exe");
+            File.Copy(Assembly.GetExecutingAssembly().Location, uninstallExe, true);
+            using (var key = Registry.CurrentUser.CreateSubKey(RegistryPath)) {
+                key.SetValue("DisplayName", "Sesli");
+                key.SetValue("DisplayVersion", Assembly.GetExecutingAssembly().GetName().Version.ToString());
+                key.SetValue("Publisher", "Brkcvnt");
+                key.SetValue("InstallLocation", dir);
+                key.SetValue("UninstallString", "\"" + uninstallExe + "\" --uninstall");
+                key.SetValue("NoModify", 1); key.SetValue("NoRepair", 1);
             }
             Process.Start(targetExe);
         } catch (Exception error) { MessageBox.Show("Kurulum tamamlanamadı. Açık Sesli uygulamasını kapatıp tekrar dene. " + error.Message, "Sesli"); Environment.ExitCode = 1; }

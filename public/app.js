@@ -3,9 +3,10 @@ let voiceRoom = "salon",
 import { authenticate } from "./account.js";
 import { createMicrophone } from "./audio.js";
 import { startSystemAudio } from "./native-audio.js";
+import { voiceCue } from "./voice-cue.js";
 const username = await authenticate();
 const $ = (id) => document.getElementById(id);
-const socket = io({ autoConnect: false });
+const socket = io({ autoConnect: false, transports: ["websocket"] });
 let serverId = "community";
 let me,
   room = "lounge",
@@ -17,9 +18,79 @@ let me,
   deafened = false,
   generation = 0;
 const peers = new Map();
+let readingStats = false;
+setInterval(async () => {
+  if (readingStats) return;
+  if (!peers.size) { $("network-status").textContent = ""; return; }
+  readingStats = true;
+  try {
+    let rtt = 0, received = 0, lost = 0;
+    for (const { pc } of peers.values()) {
+      if (pc.connectionState !== "connected") continue;
+      const reports = await pc.getStats();
+      for (const report of reports.values()) {
+        if (report.type === "candidate-pair" && report.state === "succeeded" && report.nominated)
+          rtt = Math.max(rtt, report.currentRoundTripTime || 0);
+        if (report.type === "inbound-rtp") { received += report.packetsReceived || 0; lost += Math.max(0, report.packetsLost || 0); }
+      }
+    }
+    $("network-status").textContent = `Ping ${Math.round(rtt * 1000)} ms · Toplam paket kaybı %${(100 * lost / Math.max(1, received + lost)).toFixed(1)}`;
+  } catch { $("network-status").textContent = "Bağlantı ölçümü alınamadı."; }
+  finally { readingStats = false; }
+}, 3000);
 let socialState = { friends: [], incoming: [], outgoing: [], invitations: [] };
+let directRecipient;
+function addDirectMessage(message) {
+  const row = node("p", "");
+  row.append(node("strong", "", message.sender + ": "), document.createTextNode(message.body));
+  $("dm-messages").append(row);
+  while ($("dm-messages").children.length > 100) $("dm-messages").firstChild.remove();
+  $("dm-messages").scrollTop = $("dm-messages").scrollHeight;
+}
+async function openDirectMessage(name) {
+  directRecipient = name;
+  $("dm-title").textContent = name;
+  $("dm-messages").replaceChildren();
+  $("dm-error").textContent = "";
+  $("dm-dialog").showModal();
+  try {
+    const result = await socket.timeout(5000).emitWithAck("directMessage", { name });
+    if (directRecipient !== name) return;
+    if (result.error) throw Error(result.error);
+    result.messages.forEach(addDirectMessage);
+  } catch (error) { $("dm-error").textContent = error.message; }
+}
+$("dm-close").onclick = () => { directRecipient = null; $("dm-dialog").close(); };
+$("dm-form").onsubmit = async (event) => {
+  event.preventDefault();
+  event.submitter.disabled = true;
+  const body = $("dm-input").value;
+  try {
+    const result = await socket.timeout(5000).emitWithAck("directMessage", { name: directRecipient, body });
+    if (result.error) throw Error(result.error);
+    if ($("dm-input").value === body) $("dm-input").value = "";
+  } catch (error) { $("dm-error").textContent = error.message; }
+  finally { event.submitter.disabled = false; }
+};
+socket.on("directMessage", (message) => {
+  const other = message.sender === username ? message.recipient : message.sender;
+  if ($("dm-dialog").open && directRecipient === other) addDirectMessage(message);
+  else if (message.sender !== username) toast(message.sender + " sana özel mesaj gönderdi.");
+});
 let renderedServers, renderedServerId;
+$("manage-roles").onclick = () => { $("roles-error").textContent = ""; $("roles-dialog").showModal(); };
+$("close-roles").onclick = () => $("roles-dialog").close();
+$("roles-form").onsubmit = async (event) => {
+  event.preventDefault(); event.submitter.disabled = true;
+  try {
+    const result = await socket.timeout(5000).emitWithAck("serverRole", { name: $("role-name").value, role: $("role-value").value });
+    if (result.error) throw Error(result.error);
+    $("roles-dialog").close();
+  } catch (error) { $("roles-error").textContent = error.message; }
+  finally { event.submitter.disabled = false; }
+};
 const config = fetch("/api/config").then((r) => r.json());
+config.then((value) => { $("app-version").textContent = "v" + value.version; });
 const toast = (text) => {
   $("toast").textContent = text;
   $("toast").style.display = "block";
@@ -34,8 +105,44 @@ function node(tag, cls, text) {
   return el;
 }
 function avatar(name) {
-  return node("div", "avatar", initials(name));
+  const el = node("div", "avatar", initials(name));
+  const user = state.users.find((u) => u.name === name);
+  if (user?.avatar) {
+    const image = node("img"); image.alt = ""; image.src = user.avatar;
+    el.replaceChildren(image);
+  }
+  if (user?.status) el.dataset.status = user.status;
+  return el;
 }
+let profileAvatar = "";
+$("edit-profile").onclick = async () => {
+  try {
+    const value = await socket.timeout(5000).emitWithAck("profile", null);
+    if (value.error) throw Error(value.error);
+    profileAvatar = value.avatar; $("profile-status").value = value.status;
+    $("profile-avatar").value = ""; $("profile-error").textContent = "";
+    $("profile-dialog").showModal();
+  } catch { toast("Profil açılamadı."); }
+};
+$("remove-avatar").onclick = () => { profileAvatar = ""; $("profile-avatar").value = ""; };
+$("close-profile").onclick = () => $("profile-dialog").close();
+$("profile-form").onsubmit = async (event) => {
+  event.preventDefault(); event.submitter.disabled = true;
+  try {
+    const file = $("profile-avatar").files[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) throw Error("Avatar en fazla 5 MB olmalı.");
+      const bitmap = await createImageBitmap(file);
+      const canvas = document.createElement("canvas"); canvas.width = canvas.height = 128;
+      canvas.getContext("2d").drawImage(bitmap, 0, 0, 128, 128); bitmap.close();
+      profileAvatar = canvas.toDataURL("image/png");
+    }
+    const value = await socket.timeout(5000).emitWithAck("profile", { avatar: profileAvatar, status: $("profile-status").value });
+    if (value.error) throw Error(value.error);
+    $("profile-dialog").close();
+  } catch (error) { $("profile-error").textContent = error.message; }
+  finally { event.submitter.disabled = false; }
+};
 function showChat(chat) {
   $("friends-view").hidden = true;
   $("show-friends").setAttribute("aria-pressed", "false");
@@ -78,7 +185,7 @@ function renderFriends() {
   $("friend-badge").textContent = count;
   $("friend-badge").hidden = !count;
   for (const [id, rows] of [["friend-list", socialState.friends], ["friend-incoming", socialState.incoming],
-    ["friend-outgoing", socialState.outgoing], ["friend-invitations", socialState.invitations]]) {
+    ["friend-outgoing", socialState.outgoing], ["friend-invitations", socialState.invitations], ["friend-blocked", socialState.blocked || []]]) {
     const container = $(id);
     container.replaceChildren();
     for (const person of rows) {
@@ -99,6 +206,8 @@ function renderFriends() {
         return control;
       }
       if (id === "friend-list") {
+        button("Mesaj", () => openDirectMessage(person.name));
+        button("Engelle", () => socialAction("friend", { action: "block", name: person.name }, "Kullanıcı engellendi."));
         const invite = button("Sunucuya davet et", () => socialAction("inviteFriend", { name: person.name, server: serverId }, "Sunucu daveti gönderildi."));
         invite.disabled = serverId === "community";
         if (invite.disabled) invite.title = "Davet için kendi sunucularından birini seç.";
@@ -106,6 +215,8 @@ function renderFriends() {
           if (confirm(person.name + " arkadaşlarından çıkarılsın mı?"))
             return socialAction("friend", { action: "remove", name: person.name }, "Arkadaş kaldırıldı.");
         });
+      } else if (id === "friend-blocked") {
+        button("Engeli kaldır", () => socialAction("friend", { action: "unblock", name: person.name }, "Engel kaldırıldı."));
       } else if (id === "friend-invitations") {
         button("Katıl", async () => {
           const result = await socialAction("answerInvite", { id: person.id, accept: true }, "Sunucuya katıldın.");
@@ -125,6 +236,17 @@ function renderFriends() {
 socket.on("social", (value) => {
   socialState = value;
   renderFriends();
+});
+socket.on("userUpdate", (value) => {
+  const user = state.users.find((u) => u.id === value.id);
+  if (!user) return;
+  if (typeof value.muted === "boolean") user.muted = value.muted;
+  if (typeof value.sharing === "boolean") user.sharing = value.sharing;
+  if (typeof value.avatar === "string") user.avatar = value.avatar;
+  if (["online", "idle", "dnd"].includes(value.status)) user.status = value.status;
+  peers.forEach((p, id) => updateScreen(p, id));
+  render();
+  syncPeers();
 });
 async function saveSettings() {
   if (!me) return;
@@ -304,6 +426,12 @@ function joinRoom(id) {
 }
 socket.on("state", (next) => {
   if (next.server !== serverId) return;
+  if (stream) {
+    const previous = new Set(state.users.filter((u) => u.voice && u.voiceRoom === voiceRoom && u.id !== me).map((u) => u.id));
+    const current = new Set(next.users.filter((u) => u.voice && u.voiceRoom === voiceRoom && u.id !== me).map((u) => u.id));
+    if ([...current].some((id) => !previous.has(id))) voiceCue(true);
+    else if ([...previous].some((id) => !current.has(id))) voiceCue(false);
+  }
   state = { ...state, ...next };
   if (!state.servers.some((s) => s.id === serverId)) selectServer("community");
   peers.forEach((p, id) => updateScreen(p, id));
@@ -315,6 +443,11 @@ socket.on("servers", (servers) => {
   render();
 });
 function render() {
+  const ownProfile = state.users.find((u) => u.id === me);
+  if (ownProfile) {
+    $("my-avatar").replaceChildren(...avatar(ownProfile.name).childNodes);
+    $("my-avatar").dataset.status = ownProfile.status;
+  }
   const channels = state.rooms.filter((r) => r.server === serverId);
   const online = state.users.filter((u) => u.server === serverId);
   const textCounts = new Map(), voiceMembers = new Map();
@@ -327,6 +460,8 @@ function render() {
   }
   const currentServer = state.servers.find((s) => s.id === serverId);
   const canManage = (serverId === "community" && admin) || currentServer?.owner === username;
+  const canModerate = canManage || currentServer?.role === "moderator";
+  $("manage-roles").hidden = !canManage || serverId === "community";
   const inviteUrl = new URL(location.origin + location.pathname);
   if (currentServer?.invite) inviteUrl.searchParams.set("invite", currentServer.invite);
   $("invite").href = inviteUrl;
@@ -364,7 +499,7 @@ function render() {
       "section-title",
       text ? "METİN KANALLARI" : "SES KANALLARI",
     );
-    if (canManage) {
+    if (canModerate) {
       const add = node("button", "", "+");
       add.title = text ? "Metin kanalı oluştur" : "Ses kanalı oluştur";
       add.onclick = () => {
@@ -406,7 +541,7 @@ function render() {
         }
       };
       row.append(button);
-      if (canManage && channel.id.includes("-") && channels.filter((r) => r.kind === kind).length > 1) {
+      if (canModerate && channel.id.includes("-") && channels.filter((r) => r.kind === kind).length > 1) {
         const remove = node("button", "", "×");
         remove.title = channel.name + " kanalını sil";
         remove.onclick = () => {
@@ -498,6 +633,7 @@ function render() {
 function addMessage(msg) {
   $("messages").querySelector(".chat-empty")?.remove();
   const row = node("div", "message");
+  row.dataset.messageId = msg.id;
   const body = node("div", "message-content");
   const time = node(
     "time",
@@ -508,12 +644,70 @@ function addMessage(msg) {
     }),
   );
   body.append(node("strong", "", msg.name), time, node("p", "", msg.body));
+  if (msg.attachment) {
+    const link = node("a", "attachment", "Dosyayı aç / indir: " + msg.attachment);
+    link.href = "/api/attachment/" + encodeURIComponent(msg.id); link.target = "_blank"; link.rel = "noopener";
+    body.append(link);
+    if (/\.(png|jpe?g)$/i.test(msg.attachment)) {
+      const preview = node("img", "attachment-preview"); preview.src = link.href;
+      preview.alt = msg.attachment; preview.loading = "lazy"; body.append(preview);
+    }
+  }
+  const reactions = node("div", "reactions");
+  const reactionCount = node("span", "reaction-count", (msg.reactions || []).map((r) => `${r.emoji} ${r.count}`).join(" · "));
+  for (const emoji of ["👍", "❤️", "😂", "🎉"]) {
+    const control = node("button", "message-control", emoji);
+    control.setAttribute("aria-label", emoji + " tepkisi");
+    control.onclick = async () => {
+      try { const result = await socket.timeout(5000).emitWithAck("reactMessage", { id: msg.id, emoji }); if (result.error) toast(result.error); }
+      catch { toast("Tepki kaydedilemedi."); }
+    };
+    reactions.append(control);
+  }
+  reactions.append(reactionCount); body.append(reactions);
+  const currentServer = state.servers.find((s) => s.id === serverId);
+  const moderator = currentServer?.owner === username || currentServer?.role === "moderator" || serverId === "community" && admin;
+  if (msg.name === username || moderator) {
+    for (const [text, remove] of msg.name === username ? [["Düzenle", false], ["Sil", true]] : [["Sil", true]]) {
+      const control = node("button", "message-control", text);
+      control.onclick = async () => {
+        const value = remove ? (confirm("Mesaj silinsin mi?") ? null : undefined) : prompt("Mesajı düzenle", body.querySelector("p").textContent);
+        if (value === undefined || !remove && value === null) return;
+        try {
+          const result = await socket.timeout(5000).emitWithAck("editMessage", { id: msg.id, body: value });
+          if (result.error) toast(result.error);
+        } catch { toast("Mesaj değiştirilemedi."); }
+      };
+      body.append(control);
+    }
+  }
   row.append(avatar(msg.name), body);
   $("messages").append(row);
   while ($("messages").children.length > 100) $("messages").firstChild.remove();
   $("messages").scrollTop = $("messages").scrollHeight;
 }
 socket.on("message", addMessage);
+$("attachment-input").onchange = async () => {
+  const input = $("attachment-input"); const file = input.files[0]; if (!file) return;
+  input.disabled = true;
+  try {
+    if (file.size > 2 * 1024 * 1024) throw Error("Dosya en fazla 2 MB olmalı.");
+    const response = await fetch("/api/attachment/" + encodeURIComponent(room), { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-File-Name": encodeURIComponent(file.name) }, body: file });
+    if (!response.ok) { const result = await response.json().catch(() => ({})); throw Error(result.error || "Dosya gönderilemedi."); }
+  } catch (error) { toast(error.message); }
+  finally { input.value = ""; input.disabled = false; }
+};
+socket.on("reactions", (value) => {
+  const row = [...$("messages").children].find((el) => el.dataset.messageId === value.id);
+  const counter = row?.querySelector(".reaction-count");
+  if (counter) counter.textContent = value.reactions.map((r) => `${r.emoji} ${r.count}`).join(" · ");
+});
+socket.on("messageChanged", (value) => {
+  const row = [...$("messages").children].find((el) => el.dataset.messageId === value.id);
+  if (!row) return;
+  if (value.body === null) row.remove();
+  else row.querySelector("p").textContent = value.body;
+});
 $("message-form").onsubmit = (e) => {
   e.preventDefault();
   const input = $("message");
@@ -543,6 +737,7 @@ function closePeer(id) {
   }
 }
 function stopVoice(notify = true) {
+  if (stream && notify) voiceCue(false);
   endShare();
   microphoneRequest?.abort();
   microphoneRequest = null;
@@ -599,6 +794,7 @@ async function joinVoice() {
     if (version !== generation) return;
     if (result.error) throw new Error(result.error);
     voiceControls(true);
+    voiceCue(true);
     $("voice-status").textContent =
       "Sese katıldın · Kulaklık kullanmanı öneririz.";
     syncPeers();
@@ -685,6 +881,12 @@ async function makePeer(id) {
   screenAudio.autoplay = true;
   screenAudio.muted = deafened;
   document.body.append(screenAudio);
+  const volumeLabel = node("label", "", "Yayın sesi");
+  const volume = node("input", "screen-volume");
+  volume.type = "range"; volume.min = "0"; volume.max = "100"; volume.value = "100";
+  volume.setAttribute("aria-label", "Yayın sesi");
+  volume.oninput = () => { screenAudio.volume = Number(volume.value) / 100; };
+  volumeLabel.append(volume); card.append(volumeLabel);
   const peer = { pc, audio, video, card, watch, screenAudio, watching: true, candidates: [] };
   watch.onclick = () => {
     peer.watching = !peer.watching;
@@ -845,7 +1047,7 @@ async function shareScreen(preferTab = false) {
         ...(preferTab ? { displaySurface: "browser" } : {}),
         height: { ideal: height, max: height },
         width: { ideal: (height * 16) / 9, max: (height * 16) / 9 },
-        frameRate: { ideal: 60, max: 60 },
+        frameRate: { ideal: Number($("fps").value), max: Number($("fps").value) },
       },
       audio: withAudio && !useNativeAudio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : false,
       systemAudio: withAudio && !preferTab && !useNativeAudio ? "include" : "exclude",

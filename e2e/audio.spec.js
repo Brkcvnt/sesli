@@ -80,7 +80,7 @@ test("filtre yüklenemediğinde temel filtre açıkça gösterilir", async ({ pa
   await page.context().grantPermissions(["microphone"]);
   await page.goto("/");
   await page.locator("#name-input").fill("Filtre" + Date.now());
-  await page.locator("[name=password]").fill("1234");
+  await page.locator("[name=password]").fill("123456");
   await page.getByRole("button", { name: "Hesap aç" }).click();
   await expect(page.locator("#connection")).toHaveText("Çevrimiçi");
   await page.locator("#rooms .room").filter({ hasText: "Sohbet Salonu" }).click();

@@ -12,10 +12,10 @@ test("2FA, çıkış ve hesap silme", async (t) => {
       "http://127.0.0.1:" + server.address().port + "/api/account/" + action,
       {
         method: "POST",
-        headers: { cookie, "Content-Type": "application/json" },
+        headers: { Origin: `http://127.0.0.1:${server.address().port}`, cookie, "Content-Type": "application/json" },
         body: JSON.stringify({
           name: "Deneme",
-          password: "1234",
+          password: "123456",
           code,
         }),
       },
@@ -47,7 +47,7 @@ test("kısa parola, parola değiştirme ve kaldırılan kurtarma işlemi", async
   async function call(action, password, status = 200, next) {
     const res = await fetch(`http://127.0.0.1:${server.address().port}/api/account/${action}`, {
       method: "POST",
-      headers: { cookie, "Content-Type": "application/json" },
+      headers: { Origin: `http://127.0.0.1:${server.address().port}`, cookie, "Content-Type": "application/json" },
       body: JSON.stringify({ name: "KisaParola", password, next }),
     });
     assert.equal(res.status, status);
@@ -56,11 +56,11 @@ test("kısa parola, parola değiştirme ve kaldırılan kurtarma işlemi", async
   }
   await call("signup", "", 400);
   await call("signup", "x".repeat(129), 400);
-  assert.deepEqual(await call("signup", "a"), { name: "KisaParola" });
-  await call("password", "a", 400, "");
-  await call("password", "a", 200, "b");
-  await call("logout", "b");
+  assert.deepEqual(await call("signup", "abcdef"), { name: "KisaParola" });
+  await call("password", "abcdef", 400, "");
+  await call("password", "abcdef", 200, "ghijkl");
+  await call("logout", "ghijkl");
   await call("reset", "c", 400);
-  await call("login", "a", 400);
-  assert.deepEqual(await call("login", "b"), { name: "KisaParola" });
+  await call("login", "abcdef", 400);
+  assert.deepEqual(await call("login", "ghijkl"), { name: "KisaParola" });
 });

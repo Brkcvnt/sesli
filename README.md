@@ -16,9 +16,15 @@ Windows Chrome bazı ses aygıtlarında sistem sesi için “Could not start aud
 
 Docker ve HTTPS kullanılır. PUBLIC_URL veya RENDER_EXTERNAL_URL sunucunun dış adresidir. Render Blueprint ücretsiz örnek ortamı tanımlar. Ücretsiz servisin geçici diskinde hesaplar ve kanallar yeniden başlatmada kaybolabilir. Kalıcı kurulumda DB_FILE kalıcı bir SQLite dosyasını göstermeli. Yöneticiyi sunucuda doğrulanmış kullanıcı için admins tablosuna ekle. ICE_SERVERS istemciye iletilen JSON dizisidir. Bazı ağlar TURN gerektirir.
 
-İki adımlı doğrulama anahtarları veritabanında açık saklanır. Oturumlar ve son 100 mesaj bellektedir. Ekran paylaşımı 720p veya 1080p ve 60 FPS hedefler. Donanım, ağ ve istemci desteğine bağlıdır.
+İki adımlı doğrulama anahtarları AES-256-GCM ile şifrelenir. Anahtar `SESLI_MASTER_KEY` ortam değişkeninden (base64, 32 bayt) veya veritabanının yanındaki özel `sesli.key` dosyasından alınır. Veritabanını ve anahtarı ayrı güvenli yedeklerde tutun; anahtar kaybolursa 2FA anahtarları açılamaz. Oturumlar ve kanal başına son 100 mesaj SQLite'ta saklanır; aynı dosyayla yeniden başlatıldığında korunur. Geçici Render diski kalıcı depolama sağlamaz. Ekran paylaşımı 720p/1080p ve 30/60 FPS hedefler; donanım, ağ ve istemci desteğine bağlıdır.
 
-Parola boş olamaz ve en fazla 128 karakter olabilir. Kurtarma kodu ve parola sıfırlama özelliği yoktur; parolası unutulan hesaba erişim kurtarılamaz.
+Yeni hesap ve parola değişikliğinde parola 6–128 karakter olmalı. Mevcut kısa parolalarla giriş korunur. Kullanıcı adları ASCII büyük/küçük harf farkıyla tekrar alınamaz. Kurtarma kodu ve parola sıfırlama özelliği yoktur; parolası unutulan hesaba erişim kurtarılamaz.
+
+Socket olayları hesap başına hız sınırına tabidir. Bir hesap en fazla 100 sunucu oluşturabilir. Engelleme ve engeli kaldırma, arkadaşlık isteklerini iptal/red, arkadaş çıkarma ve kabul edilmiş arkadaşlar arasında özel mesajlaşma desteklenir. Özel mesajlar iki hesabın oturumlarına iletilir; son 100 mesaj saklanır. Engellenen kullanıcı özel mesaj gönderemez. Mesaj sahibi kanal mesajlarını düzenleyebilir/silebilir; sunucu yöneticisi mesaj silebilir. Sunucudaki susturma/yayın değişiklikleri yalnızca değişen kullanıcı alanlarıyla iletilir.
+
+Ses kanalı giriş/çıkışında kısa bir bildirim sesi çalar. İzleyici yayın sesi sürgüsüyle kendi sesini ayarlar. Ping ve toplam paket kaybı göstergesi WebRTC istatistiklerinden alınır.
+
+Profilde PNG'ye dönüştürülen küçük avatar ve çevrim içi/boşta/rahatsız etmeyin durumu kaydedilir. Sunucu sahibi üyeye moderatör rolü verebilir veya kaldırabilir; moderatör kanalları yönetir ve mesaj silebilir, sunucuyu silemez veya rol dağıtamaz. Dosyalar en fazla 2 MB'tır; PNG/JPEG görseller önizlenir, diğer dosyalar indirilir. Dosya erişimi sunucu üyeliği gerektirir; son 100 kanal mesajı sınırı dışında kalan dosyalar da silinir.
 
 GitHub Actions üzerinde Node.js ile npm ci, npm test ve npm run test:e2e çalışır.
 

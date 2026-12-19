@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Reflection;
 using System.Threading;
@@ -19,8 +20,11 @@ class Sesli : Form {
     WasapiRecorder capture;
     string recordingId;
     int pending;
+    readonly ConcurrentQueue<byte[]> audioQueue = new ConcurrentQueue<byte[]>();
+    int queuedBytes;
+    readonly System.Windows.Forms.Timer audioPump = new System.Windows.Forms.Timer { Interval = 20 };
     [STAThread] static void Main(string[] args) {
-        if (args.Length == 1 && args[0] == "--version") return;
+        if (args.Length == 1 && args[0] == "--version") { Console.WriteLine(Assembly.GetExecutingAssembly().GetName().Version); return; }
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348)) { MessageBox.Show("Windows 11 veya Windows build 20348 ve sonrası gerekli.", "Sesli"); return; }
         if (args.Length == 1 && args[0] == "--self-test") {
             try {
@@ -31,6 +35,7 @@ class Sesli : Form {
             } catch { Environment.ExitCode = 1; }
             return;
         }
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.Run(new Sesli());
@@ -41,6 +46,8 @@ class Sesli : Form {
             .WithProcessLoopback((uint)Environment.ProcessId, ProcessLoopbackMode.ExcludeTargetProcessTree);
     }
     Sesli() {
+        audioPump.Tick += (s, e) => DrainAudio();
+        audioPump.Start();
         Text = "Sesli"; Width = 1280; Height = 840;
         MinimumSize = new System.Drawing.Size(800, 600);
         web.Dock = DockStyle.Fill; Controls.Add(web);
@@ -61,7 +68,7 @@ class Sesli : Form {
                 MessageBox.Show("Microsoft Edge WebView2 Runtime gerekli. " + error.Message, "Sesli");
             }
         };
-        FormClosing += (s, e) => StopAudio();
+        FormClosing += (s, e) => { audioPump.Stop(); audioPump.Dispose(); StopAudio(); };
     }
     static bool IsTrusted(string address) {
         Uri uri;
@@ -76,6 +83,7 @@ class Sesli : Form {
         string id = null;
         try {
             var request = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(e.WebMessageAsJson);
+            if (request == null) return;
             var type = request.ContainsKey("type") && request["type"].ValueKind == JsonValueKind.String ? request["type"].GetString() : null;
             id = request.ContainsKey("id") && request["id"].ValueKind == JsonValueKind.String ? request["id"].GetString() : null;
             if (type == "stopSystemAudio") { if (id == recordingId) StopAudio(); return; }
@@ -91,14 +99,13 @@ class Sesli : Form {
             if (recordingId != id) { source.Dispose(); return; }
             capture = source; recordingId = id;
             source.DataAvailable += (data, flags, position, qpc) => {
-                if (data.Length == 0 || capture != source || Interlocked.CompareExchange(ref pending, 1, 0) != 0) return;
-                var bytes = Convert.ToBase64String(data);
-                try {
-                    BeginInvoke(new Action(() => {
-                        try { if (capture == source) Send(new { type = "systemAudioData", id = recordingId, data = bytes }); }
-                        finally { Interlocked.Exchange(ref pending, 0); }
-                    }));
-                } catch { Interlocked.Exchange(ref pending, 0); }
+                lock (audioQueue) {
+                    if (data.Length == 0 || capture != source) return;
+                    if (queuedBytes + data.Length > 768000) { Interlocked.Exchange(ref pending, 1); return; }
+                    var packet = data.ToArray();
+                    audioQueue.Enqueue(packet);
+                    Interlocked.Add(ref queuedBytes, packet.Length);
+                }
             };
             source.RecordingStopped += (s, stopped) => {
                 if (capture == source && stopped.Exception != null && !IsDisposed)
@@ -111,7 +118,7 @@ class Sesli : Form {
             source.StartRecording();
             Send(new { type = "systemAudioReady", id = id, sampleRate = 48000, channels = 2 });
         } catch (Exception error) {
-            StopAudio();
+            if (id == recordingId) StopAudio();
             Send(new { type = "systemAudioError", id = id, message = "Sistem sesi açılamadı: " + error.Message });
         }
     }
@@ -119,5 +126,24 @@ class Sesli : Form {
         var source = capture;
         capture = null; recordingId = null;
         if (source != null) { source.StopRecording(); source.Dispose(); }
+        lock (audioQueue) {
+            while (audioQueue.TryDequeue(out var packet)) Interlocked.Add(ref queuedBytes, -packet.Length);
+        }
+        Interlocked.Exchange(ref pending, 0);
+    }
+    void DrainAudio() {
+        if (capture == null) return;
+        if (Interlocked.Exchange(ref pending, 0) != 0) {
+            Send(new { type = "systemAudioError", id = recordingId, message = "Sistem sesi işlenemedi: uygulama iki saniyeden uzun süre meşgul kaldı. Yayını yeniden başlat." });
+            StopAudio();
+            return;
+        }
+        using (var buffer = new MemoryStream()) {
+            while (buffer.Length < 76800 && audioQueue.TryDequeue(out var packet)) {
+                Interlocked.Add(ref queuedBytes, -packet.Length);
+                buffer.Write(packet, 0, packet.Length);
+            }
+            if (buffer.Length > 0) Send(new { type = "systemAudioData", id = recordingId, data = Convert.ToBase64String(buffer.ToArray()) });
+        }
     }
 }

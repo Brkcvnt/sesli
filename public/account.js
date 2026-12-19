@@ -22,14 +22,14 @@ export async function authenticate() {
   form.innerHTML = `
  <h2>${info.name ? "Hesap ve güvenlik" : "Sesli"}</h2>
  ${info.name ? '<button type="button" id="back">Sohbete dön</button>' : '<input id="name-input" name="name" autocomplete="username" placeholder="Kullanıcı adı" required>'}
- <input type="password" name="password" placeholder="Parola" autocomplete="current-password" required maxlength="128">
+ <input type="password" name="password" placeholder="Parola (yeni hesap: 6–128 karakter)" autocomplete="current-password" required maxlength="128">
  <input name="code" placeholder="Varsa iki adımlı doğrulama kodu" autocomplete="one-time-code">
  <p id="feedback" role="status"></p>
  ${
    info.name
      ? `
  <button value="${info.mfa ? "disable" : "setup"}">İki adımlı doğrulamayı ${info.mfa ? "kapat" : "aç"}</button>
- <input name="next" type="password" autocomplete="new-password" placeholder="Yeni parola" maxlength="128">
+ <input name="next" type="password" autocomplete="new-password" placeholder="Yeni parola (6–128 karakter)" minlength="6" maxlength="128">
  <button value="password">Parolayı değiştir</button>
  <p>${info.sessions.map((s) => (s.current ? "Bu cihaz" : "Diğer oturum") + " · " + new Date(s.created).toLocaleString("tr")).join("<br>")}</p>
  <button value="others">Diğer oturumları kapat</button>

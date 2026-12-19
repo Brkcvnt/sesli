@@ -59,6 +59,7 @@ test("iki katılımcı mesajlaşır ve gerçek WebRTC bağlantısı kurar", asyn
   await expect(b.locator("#voice-people")).toContainText("sessiz");
   await expect(b.locator("#rooms .channel-member.is-muted")).toContainText("Burak");
   expect(await b.evaluate(() => window.unchangedLists)).toBe(0);
+  await expect(b.locator("#network-status")).toContainText(/Ping \d+ ms/);
   await a.getByRole("button", { name: /oyun/ }).click();
   await expect(a.locator("#leave-voice")).toBeVisible();
   await a.locator("#rooms .room").filter({ hasText: "Oyun Odası" }).click();

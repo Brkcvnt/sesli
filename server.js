@@ -1,18 +1,23 @@
-import { accounts } from "./accounts.js";
+import { accounts, trustedOrigin } from "./accounts.js";
 import { friends } from "./friends.js";
+import { profiles } from "./profiles.js";
 process.env.PUBLIC_URL ||= process.env.RENDER_EXTERNAL_URL || "";
 import express from "express";
 import { createServer } from "node:http";
 import { Server } from "socket.io";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
+import compression from "compression";
+const version = JSON.parse(readFileSync(new URL("./package.json", import.meta.url))).version;
 
 export function createApp(file = process.env.DB_FILE || "data/sesli.db") {
   const app = express();
   if (process.env.RENDER) app.set("trust proxy", 1);
   else if (process.env.PUBLIC_URL) app.set("trust proxy", "loopback");
   const server = createServer(app);
-  const io = new Server(server, { maxHttpBufferSize: 24000 });
+  app.use(compression());
+  const io = new Server(server, { maxHttpBufferSize: 256 * 1024 });
   const db = accounts(app, io, file);
   server.on("close", () => db.close());
 
@@ -59,43 +64,107 @@ export function createApp(file = process.env.DB_FILE || "data/sesli.db") {
       DROP TABLE old_rooms;
       COMMIT;`);
   }
-  const rooms = [
+  const defaults = [
     { id: "lounge", name: "genel", kind: "text", server: "community" },
     { id: "gaming", name: "oyun", kind: "text", server: "community" },
     { id: "focus", name: "çalışma", kind: "text", server: "community" },
     { id: "salon", name: "Sohbet Salonu", kind: "voice", server: "community" },
     { id: "game", name: "Oyun Odası", kind: "voice", server: "community" },
-    ...db.prepare("SELECT * FROM rooms").all(),
   ];
+  for (const room of defaults) db.prepare("INSERT OR IGNORE INTO rooms(id,name,kind,server) VALUES(?,?,?,?)").run(room.id, room.name, room.kind, room.server);
+  const rooms = db.prepare("SELECT * FROM rooms").all();
+  db.exec(`CREATE INDEX IF NOT EXISTS room_server ON rooms(server);
+    CREATE INDEX IF NOT EXISTS member_name ON server_members(name);
+    CREATE INDEX IF NOT EXISTS server_owner ON servers(owner);
+    CREATE TABLE IF NOT EXISTS messages(
+      id TEXT PRIMARY KEY, room TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+      name TEXT NOT NULL, author TEXT NOT NULL, body TEXT NOT NULL, time INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS message_room_time ON messages(room,time);
+    CREATE TABLE IF NOT EXISTS attachments(
+      message TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+      filename TEXT NOT NULL, mime TEXT NOT NULL, content BLOB NOT NULL);
+    CREATE TABLE IF NOT EXISTS reactions(
+      message TEXT REFERENCES messages(id) ON DELETE CASCADE,
+      name TEXT REFERENCES accounts(name) ON DELETE CASCADE,
+      emoji TEXT NOT NULL, PRIMARY KEY(message,name,emoji));`);
 
   const users = new Map();
+  db.exec(`CREATE TABLE IF NOT EXISTS server_roles(
+    server TEXT NOT NULL, name TEXT NOT NULL, role TEXT NOT NULL CHECK(role='moderator'),
+    PRIMARY KEY(server,name), FOREIGN KEY(server,name) REFERENCES server_members(server,name) ON DELETE CASCADE);`);
+  const profile = profiles(io, db, users);
   const history = new Map(
-    rooms.filter((r) => r.kind === "text").map((r) => [r.id, []]),
+    rooms.filter((r) => r.kind === "text").map((r) => [r.id, db.prepare(`SELECT m.id,m.name,m.author,m.body,m.time,a.filename AS attachment FROM messages m LEFT JOIN attachments a ON a.message=m.id WHERE m.room=? ORDER BY m.time DESC LIMIT 100`).all(r.id).reverse()]),
   );
+  const iceServers = process.env.ICE_SERVERS ? JSON.parse(process.env.ICE_SERVERS) : [{ urls: "stun:stun.l.google.com:19302" }];
+  if (!Array.isArray(iceServers) || iceServers.some((s) => !s || !(typeof s.urls === "string" || Array.isArray(s.urls)))) throw Error("ICE_SERVERS geçerli bir ICE sunucu listesi olmalı.");
   app.get("/api/config", (_req, res) =>
     res.json({
-      iceServers: process.env.ICE_SERVERS
-        ? JSON.parse(process.env.ICE_SERVERS)
-        : [{ urls: "stun:stun.l.google.com:19302" }],
+      iceServers, version,
     }),
   );
   app.get("/api/health", (_req, res) => res.json({ ok: true }));
-  app.use("/audio-vendor", express.static(fileURLToPath(new URL("./node_modules/@sapphi-red/web-noise-suppressor/dist", import.meta.url))));
+  app.use("/audio-vendor", express.static(fileURLToPath(new URL("./node_modules/@sapphi-red/web-noise-suppressor/dist", import.meta.url)), { maxAge: "1d" }));
   app.use("/downloads", (req,res,next)=>{
-    res.set("Content-Disposition",'attachment; filename="Sesli.apk"');
-    res.type("application/vnd.android.package-archive");
+    if (req.path.endsWith(".apk")) { res.attachment("Sesli.apk"); res.type("application/vnd.android.package-archive"); }
     next();
   });
-  app.use(express.static(fileURLToPath(new URL("./public", import.meta.url))));
+  app.use(express.static(fileURLToPath(new URL("./public", import.meta.url)), { maxAge: "5m", setHeaders(res, path) { if (path.endsWith(".html")) res.set("Cache-Control", "no-cache"); } }));
   const snapshot = (id) => ({
     server: id,
     rooms: rooms.filter((r) => r.server === id), users: [...users.values()].filter((u) => u.server === id),
   });
-  const publish = (id) => io.to("server:" + id).emit("state", snapshot(id));
-  const serverList = (name) => db.prepare(`SELECT s.* FROM servers s
-    WHERE s.id='community' OR EXISTS(SELECT 1 FROM server_members m WHERE m.server=s.id AND m.name=?)`).all(name);
+  const pendingStates = new Set();
+  const publish = (id) => {
+    if (pendingStates.has(id)) return;
+    pendingStates.add(id);
+    queueMicrotask(() => { pendingStates.delete(id); io.to("server:" + id).emit("state", snapshot(id)); });
+  };
+  const serverList = (name) => db.prepare(`SELECT s.*,
+    COALESCE((SELECT role FROM server_roles WHERE server=s.id AND name=?),'member') AS role FROM servers s
+    WHERE s.id='community' OR EXISTS(SELECT 1 FROM server_members m WHERE m.server=s.id AND m.name=?)`).all(name, name);
   const publishServers = (name) => io.to("account:" + name).emit("servers", serverList(name));
   const isMember = (id, name) => id === "community" || !!db.prepare("SELECT 1 FROM server_members WHERE server=? AND name=?").get(id, name);
+  app.get("/api/attachment/:id", (req, res) => {
+    const name = app.locals.identity(req);
+    const file = db.prepare(`SELECT a.*,r.server FROM attachments a JOIN messages m ON m.id=a.message JOIN rooms r ON r.id=m.room WHERE a.message=?`).get(req.params.id);
+    if (!name || !file || !isMember(file.server, name)) return res.sendStatus(404);
+    res.set("Cache-Control", "private, no-store");
+    res.type(file.mime);
+    if (file.mime === "application/octet-stream") res.attachment(file.filename);
+    res.send(Buffer.from(file.content));
+  });
+  const uploadTimes = new Map();
+  app.post("/api/attachment/:room", (req, res, next) => {
+    const name = app.locals.identity(req);
+    if (!name || !trustedOrigin(req)) return res.sendStatus(403);
+    const time = Date.now();
+    if (time - (uploadTimes.get(name) || 0) < 3000) return res.status(429).json({ error: "Dosya göndermeden önce biraz bekle." });
+    uploadTimes.set(name, time);
+    setTimeout(() => { if (uploadTimes.get(name) === time) uploadTimes.delete(name); }, 3000).unref();
+    next();
+  }, express.raw({ type: "application/octet-stream", limit: "2mb" }), (req, res) => {
+    const name = app.locals.identity(req);
+    const room = rooms.find((r) => r.id === req.params.room && r.kind === "text");
+    if (!room || !isMember(room.server, name)) return res.sendStatus(404);
+    if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: "Boş dosya gönderilemez." });
+    let filename;
+    try { filename = decodeURIComponent(req.headers["x-file-name"] || "Dosya").split(/[\\/]/).at(-1).replace(/[\x00-\x1f\x7f]/g, "").slice(0, 160) || "Dosya"; }
+    catch { return res.status(400).json({ error: "Geçersiz dosya adı." }); }
+    const bytes = req.body;
+    const mime = bytes.subarray(0,8).toString("hex") === "89504e470d0a1a0a" ? "image/png" : bytes.subarray(0,3).toString("hex") === "ffd8ff" ? "image/jpeg" : "application/octet-stream";
+    const message = { id: randomUUID(), name, author: name, body: filename, time: Date.now(), attachment: filename };
+    db.exec("BEGIN");
+    try {
+      db.prepare("INSERT INTO messages VALUES(?,?,?,?,?,?)").run(message.id, room.id, name, name, filename, message.time);
+      db.prepare("INSERT INTO attachments VALUES(?,?,?,?)").run(message.id, filename, mime, bytes);
+      db.prepare("DELETE FROM messages WHERE room=? AND id NOT IN(SELECT id FROM messages WHERE room=? ORDER BY time DESC,rowid DESC LIMIT 100)").run(room.id, room.id);
+      db.exec("COMMIT");
+    } catch { db.exec("ROLLBACK"); return res.status(500).json({ error: "Dosya kaydedilemedi." }); }
+    const messages = history.get(room.id); messages.push(message); if (messages.length > 100) messages.shift();
+    io.to(room.id).emit("message", message);
+    res.json({});
+  });
   const settings = (name) => {
     const value = db.prepare("SELECT * FROM account_settings WHERE name=?").get(name);
     return { noise: value ? !!value.noise : true, quality: value?.quality || 720,
@@ -104,9 +173,21 @@ export function createApp(file = process.env.DB_FILE || "data/sesli.db") {
   const canManage = (id, name) =>
     db.prepare("SELECT 1 FROM servers WHERE id=? AND owner=?").get(id, name) ||
     (id === "community" && db.prepare("SELECT 1 FROM admins WHERE name=?").get(name));
+  const canModerate = (id, name) => canManage(id, name) || !!db.prepare("SELECT 1 FROM server_roles WHERE server=? AND name=?").get(id, name);
   const social = friends(io, db, users, publishServers);
   io.on("connection", (socket) => {
     let lastMessage = 0;
+    socket.on("serverRole", (request, ack) => {
+      const user = users.get(socket.id);
+      if (!user || typeof ack !== "function") return;
+      if (user.server === "community" || !canManage(user.server, user.name) || typeof request?.name !== "string" || !["member", "moderator"].includes(request.role)) return ack({ error: "Rol değiştirme yetkin yok." });
+      const name = db.prepare("SELECT name FROM accounts WHERE name=? COLLATE NOCASE").get(request.name)?.name;
+      if (!name || name === user.name || !isMember(user.server, name)) return ack({ error: "Sunucunun başka bir üyesini seç." });
+      if (request.role === "member") db.prepare("DELETE FROM server_roles WHERE server=? AND name=?").run(user.server, name);
+      else db.prepare("INSERT OR IGNORE INTO server_roles VALUES(?,?,'moderator')").run(user.server, name);
+      publishServers(name);
+      ack({});
+    });
     socket.on("register", (_, ack) => {
       const name = socket.data.name;
       if (typeof name !== "string" || !name.trim() || users.has(socket.id))
@@ -118,6 +199,7 @@ export function createApp(file = process.env.DB_FILE || "data/sesli.db") {
         server: "community",
         voice: false,
         muted: false,
+        ...profile(name),
       });
       socket.join("server:community");
       socket.join("account:" + name);
@@ -206,6 +288,8 @@ export function createApp(file = process.env.DB_FILE || "data/sesli.db") {
       const name = typeof request?.name === "string" ? request.name.trim() : "";
       if (request?.name !== undefined) {
         if (!name || name.length > 32) return ack({ error: "Sunucu adı 1–32 karakter olmalı." });
+        if (db.prepare("SELECT count(*) n FROM servers WHERE owner=?").get(socket.data.name).n >= 100)
+          return ack({ error: "Bir hesap en fazla 100 sunucu oluşturabilir." });
         const id = randomUUID();
         const defaults = [
           { id: randomUUID(), name: "genel", kind: "text", server: id },
@@ -262,7 +346,7 @@ export function createApp(file = process.env.DB_FILE || "data/sesli.db") {
     socket.on("manage", (request, ack) => {
       if (typeof ack !== "function") return;
       const serverId = users.get(socket.id)?.server;
-      if (!serverId || !canManage(serverId, socket.data.name))
+      if (!serverId || !canModerate(serverId, socket.data.name))
         return ack("Yönetici yetkisi gerekli.");
       const name =
         typeof request?.name === "string" ? request.name.trim() : null;
@@ -283,7 +367,7 @@ export function createApp(file = process.env.DB_FILE || "data/sesli.db") {
         );
         rooms.push({ id, name, kind: request.kind, server: serverId });
         if (request.kind === "text") history.set(id, []);
-      } else if (rooms.slice(5).some((r) => r.id === request?.id && r.server === serverId)) {
+      } else if (rooms.some((r) => r.id === request?.id && r.server === serverId && !defaults.some((d) => d.id === r.id))) {
         const id = request.id;
         const target = rooms.find((r) => r.id === id);
         if (rooms.filter((r) => r.server === serverId && r.kind === target.kind).length === 1)
@@ -323,12 +407,18 @@ export function createApp(file = process.env.DB_FILE || "data/sesli.db") {
       if (!target)
         return typeof ack === "function" && ack(null);
       if (user.room) socket.leave(user.room);
-      if (user.server !== target.server)
-        Object.assign(user, { voice: false, voiceRoom: null, sharing: false, muted: false });
       user.server = target.server;
       user.room = room;
       socket.join(room);
-      typeof ack === "function" && ack(history.get(room));
+      if (typeof ack === "function") {
+        const grouped = new Map();
+        for (const reaction of db.prepare(`SELECT r.message,r.emoji,count(*) AS count FROM reactions r
+          JOIN messages m ON m.id=r.message WHERE m.room=? GROUP BY r.message,r.emoji`).all(room)) {
+          if (!grouped.has(reaction.message)) grouped.set(reaction.message, []);
+          grouped.get(reaction.message).push({ emoji: reaction.emoji, count: reaction.count });
+        }
+        ack(history.get(room).map((m) => ({ ...m, reactions: grouped.get(m.id) || [] })));
+      }
       publish(user.server);
     });
     socket.on("message", (body, ack) => {
@@ -348,10 +438,36 @@ export function createApp(file = process.env.DB_FILE || "data/sesli.db") {
         time: Date.now(),
       };
       const messages = history.get(user.room);
+      db.prepare("INSERT INTO messages VALUES(?,?,?,?,?,?)").run(msg.id, user.room, msg.name, msg.author, msg.body, msg.time);
+      db.prepare("DELETE FROM messages WHERE room=? AND id NOT IN(SELECT id FROM messages WHERE room=? ORDER BY time DESC,rowid DESC LIMIT 100)").run(user.room, user.room);
       messages.push(msg);
       if (messages.length > 100) messages.shift();
       io.to(user.room).emit("message", msg);
       typeof ack === "function" && ack({ ok: true });
+    });
+    socket.on("reactMessage", (request, ack) => {
+      const user = users.get(socket.id);
+      if (!user?.room || typeof ack !== "function") return;
+      if (typeof request?.id !== "string" || !["👍", "❤️", "😂", "🎉"].includes(request.emoji) || !db.prepare("SELECT 1 FROM messages WHERE id=? AND room=?").get(request.id, user.room)) return ack({ error: "Geçersiz mesaj tepkisi." });
+      const removed = db.prepare("DELETE FROM reactions WHERE message=? AND name=? AND emoji=?").run(request.id, user.name, request.emoji).changes;
+      if (!removed) db.prepare("INSERT INTO reactions VALUES(?,?,?)").run(request.id, user.name, request.emoji);
+      const reactions = db.prepare("SELECT emoji,count(*) AS count FROM reactions WHERE message=? GROUP BY emoji").all(request.id);
+      io.to(user.room).emit("reactions", { id: request.id, reactions });
+      ack({});
+    });
+    socket.on("editMessage", (request, ack) => {
+      const user = users.get(socket.id);
+      if (!user?.room || typeof ack !== "function") return;
+      if (typeof request?.id !== "string" || !(request.body === null || typeof request.body === "string" && request.body.trim().length > 0 && request.body.length <= 2000)) return ack({ error: "Geçersiz mesaj işlemi." });
+      const message = db.prepare("SELECT * FROM messages WHERE id=? AND room=?").get(request.id, user.room);
+      if (!message || message.name !== user.name && !(request.body === null && canModerate(user.server, user.name))) return ack({ error: "Bu mesajı değiştiremezsin." });
+      if (request.body === null) db.prepare("DELETE FROM messages WHERE id=?").run(message.id);
+      else db.prepare("UPDATE messages SET body=? WHERE id=?").run(request.body.trim(), message.id);
+      const list = history.get(user.room);
+      const index = list.findIndex((m) => m.id === message.id);
+      if (index >= 0) { if (request.body === null) list.splice(index, 1); else list[index].body = request.body.trim(); }
+      io.to(user.room).emit("messageChanged", { id: message.id, body: request.body === null ? null : request.body.trim() });
+      ack({});
     });
     socket.on("voice", (enabled, ack) => {
       const user = users.get(socket.id);
@@ -384,14 +500,14 @@ export function createApp(file = process.env.DB_FILE || "data/sesli.db") {
       const user = users.get(socket.id);
       if (user?.voice) {
         user.sharing = value === true;
-        publish(user.server);
+        io.to("server:" + user.server).emit("userUpdate", { id: user.id, sharing: user.sharing });
       }
     });
     socket.on("muted", (value) => {
       const user = users.get(socket.id);
       if (user?.voice) {
         user.muted = value === true;
-        publish(user.server);
+        io.to("server:" + user.server).emit("userUpdate", { id: user.id, muted: user.muted });
       }
     });
     socket.on("signal", (payload) => {
@@ -412,7 +528,11 @@ export function createApp(file = process.env.DB_FILE || "data/sesli.db") {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (!process.env.PUBLIC_URL?.startsWith("https://") && !process.env.CI)
     throw Error("Uzak HTTPS adresi gerekli");
-  const { server } = createApp();
+  const { server, io } = createApp();
+  for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => {
+    io.close(() => process.exit(0));
+    setTimeout(() => process.exit(1), 10000).unref();
+  });
   server.listen(
     Number(process.env.PORT) || 3000,
     process.env.PUBLIC_URL ? "0.0.0.0" : "127.0.0.1",

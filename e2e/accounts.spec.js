@@ -8,7 +8,7 @@ test("Burak ve Mert aynı tarayıcıda ayrı sunucu ve ayarlarla açılır", asy
   try {
     async function signIn(name, signup) {
       await page.locator("#name-input").fill(name);
-      await page.locator("[name=password]").fill("1234");
+      await page.locator("[name=password]").fill("123456");
       await page.getByRole("button", { name: signup ? "Hesap aç" : "Giriş yap", exact: true }).click();
       await expect(page.locator("#connection")).toHaveText("Çevrimiçi");
     }
@@ -31,7 +31,7 @@ test("Burak ve Mert aynı tarayıcıda ayrı sunucu ve ayarlarla açılır", asy
     await page.locator("#noise").uncheck();
     await page.locator("#share-audio").check();
     await expect.poll(() => page.evaluate(async () => {
-      const socket = io({ reconnection: false });
+      const socket = io({ reconnection: false, transports: ["websocket"] });
       try {
         await new Promise((resolve, reject) => { socket.once("connect", resolve); socket.once("connect_error", reject); });
         return (await socket.timeout(2000).emitWithAck("register", null)).settings;

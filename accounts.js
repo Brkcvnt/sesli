@@ -1,5 +1,4 @@
-import { DatabaseSync } from "node:sqlite";
-import { mkdirSync } from "node:fs";
+import { openDatabase, secretVault } from "./storage.js";
 import { randomBytes, createHash } from "node:crypto";
 import { parseCookie } from "cookie";
 import argon from "argon2";
@@ -7,15 +6,21 @@ import { TOTP, Secret } from "otpauth";
 import { rateLimit } from "express-rate-limit";
 import express from "express";
 import helmet from "helmet";
+import { eventBudget } from "./limits.js";
 
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 const token = (req) =>
   digest(parseCookie(req.headers.cookie || "").sesli || "");
 const lifetime = 86400000 * 7;
+const dummyPassword = argon.hash(randomBytes(32));
+export const trustedOrigin = (req) => {
+  const expected = process.env.PUBLIC_URL || `${req.secure ? "https" : "http"}://${req.headers.host}`;
+  try { return req.headers.origin === new URL(expected).origin; } catch { return false; }
+};
 
 export function accounts(app, io, file) {
-  mkdirSync("data", { recursive: true });
-  const db = new DatabaseSync(file);
+  const db = openDatabase(file);
+  const vault = secretVault(file);
   db.exec(`PRAGMA secure_delete=ON;
  CREATE TABLE IF NOT EXISTS accounts(name TEXT PRIMARY KEY, password TEXT, secret TEXT, last INTEGER DEFAULT -1);
  CREATE TABLE IF NOT EXISTS admins(name TEXT PRIMARY KEY REFERENCES accounts(name) ON DELETE CASCADE);
@@ -23,16 +28,36 @@ export function accounts(app, io, file) {
  `);
   if (db.prepare("PRAGMA table_info(accounts)").all().some((c) => c.name === "recovery"))
     db.exec("ALTER TABLE accounts DROP COLUMN recovery");
+  db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS account_name_nocase ON accounts(name COLLATE NOCASE);
+    CREATE TABLE IF NOT EXISTS sessions(
+      key TEXT PRIMARY KEY, name TEXT NOT NULL REFERENCES accounts(name) ON DELETE CASCADE,
+      created INTEGER NOT NULL, until INTEGER NOT NULL, pending TEXT);
+    CREATE INDEX IF NOT EXISTS session_name ON sessions(name);
+    CREATE INDEX IF NOT EXISTS session_until ON sessions(until);`);
+  for (const row of db.prepare("SELECT name,secret FROM accounts WHERE secret IS NOT NULL").all()) {
+    if (!row.secret.startsWith("v1:")) db.prepare("UPDATE accounts SET secret=? WHERE name=?").run(vault.seal(row.secret), row.name);
+    else vault.open(row.secret); // Fail before serving if the stored key cannot be decrypted.
+  }
+  db.prepare("DELETE FROM sessions WHERE until<=?").run(Date.now());
   const sessions = new Map();
+  for (const row of db.prepare("SELECT * FROM sessions").all()) sessions.set(row.key, { ...row, pending: row.pending ? vault.open(row.pending) : undefined });
+  const save = (key, session) => {
+    sessions.set(key, session);
+    db.prepare(`INSERT INTO sessions(key,name,created,until,pending) VALUES(?,?,?,?,?)
+      ON CONFLICT(key) DO UPDATE SET pending=excluded.pending`).run(key, session.name, session.created, session.until, session.pending ? vault.seal(session.pending) : null);
+  };
   function revoke(key) {
     sessions.delete(key);
-    for (const socket of io.sockets.sockets.values())
-      if (socket.data.key === key) socket.disconnect(true);
+    db.prepare("DELETE FROM sessions WHERE key=?").run(key);
+    io.in("session:" + key).disconnectSockets(true);
   }
   const timer = setInterval(() => {
     for (const [key, s] of sessions) if (s.until < Date.now()) revoke(key);
   }, 30000);
   timer.unref();
+  io.httpServer.once("close", () => clearInterval(timer));
+  const cookieOptions = (req) => ({ httpOnly: true, sameSite: "strict", path: "/", secure: !!(req.secure || process.env.PUBLIC_URL?.startsWith("https://")) });
+  app.locals.identity = (req) => { const session = sessions.get(token(req)); return session?.until > Date.now() ? session.name : null; };
   app.use(
     helmet({
       contentSecurityPolicy: {
@@ -58,7 +83,7 @@ export function accounts(app, io, file) {
       res.status(400).json({ error });
     if (
       !req.is("application/json") ||
-      req.headers["sec-fetch-site"] === "cross-site"
+      req.headers["sec-fetch-site"] === "cross-site" || !trustedOrigin(req)
     )
       return fail();
     const action = req.params.action,
@@ -68,10 +93,10 @@ export function accounts(app, io, file) {
     const active = session?.until > Date.now();
     const user = active ? session.name : name;
     const read = () =>
-      db.prepare("SELECT * FROM accounts WHERE name=?").get(user);
+      db.prepare("SELECT * FROM accounts WHERE name=? COLLATE NOCASE").get(user);
     if (action === "logout") {
       revoke(key);
-      res.clearCookie("sesli");
+      res.clearCookie("sesli", cookieOptions(req));
       return res.json({});
     }
     if (action === "me")
@@ -99,6 +124,8 @@ export function accounts(app, io, file) {
       );
     const account = read();
     if (action === "signup" && !active) {
+      if (password.length < 6) return fail("Yeni parola 6–128 karakter olmalı.");
+      if (account) return fail("Bu ad kullanımda.");
       const hash = await argon.hash(password);
       if (
         !db
@@ -115,51 +142,53 @@ export function accounts(app, io, file) {
         db.prepare("INSERT INTO admins VALUES(?)").run(user);
     } else {
       if (
-        !account ||
-        !(await argon.verify(account.password, password)) ||
+        !(await argon.verify(account?.password || await dummyPassword, password)) || !account ||
         read()?.password !== account.password
       )
         return fail();
       if (action !== "login" && (!active || sessions.get(key) !== session))
         return fail();
       const current = read();
-      const verify = (secret) =>
-        new TOTP({ secret: Secret.fromBase32(secret) }).validate({
+      const verify = (secret) => {
+        const delta = new TOTP({ secret: Secret.fromBase32(secret) }).validate({
           token: code,
-          window: 0,
-        }) === 0;
+          window: 1,
+        });
+        return delta === null ? null : Math.floor(Date.now() / 30000) + delta;
+      };
       if (current.secret) {
-        const step = Math.floor(Date.now() / 30000);
-        if (!verify(current.secret) || step <= current.last)
+        const step = verify(vault.open(current.secret));
+        if (step === null || !db.prepare("UPDATE accounts SET last=? WHERE name=? AND last<? AND secret=?").run(step, current.name, step, current.secret).changes)
           return fail("Yeni doğrulama kodunu gir.");
-        db.prepare("UPDATE accounts SET last=? WHERE name=?").run(step, user);
       }
       if (action === "setup" && !current.secret) {
         session.pending = new Secret().base32;
+        save(key, session);
         return res.json({ secret: session.pending });
       }
       if (
         action === "enable" &&
         !current.secret &&
         session.pending &&
-        verify(session.pending)
+        verify(session.pending) !== null
       ) {
         db.prepare("UPDATE accounts SET secret=?,last=? WHERE name=?").run(
-          session.pending,
-          Math.floor(Date.now() / 30000),
-          user,
+          vault.seal(session.pending),
+          verify(session.pending),
+          current.name,
         );
         delete session.pending;
+        save(key, session);
       } else if (action === "disable" && current.secret) {
         db.prepare("UPDATE accounts SET secret=NULL,last=-1 WHERE name=?").run(
-          user,
+          current.name,
         );
       } else if (action === "delete") {
-        db.prepare("DELETE FROM accounts WHERE name=?").run(user);
+        db.prepare("DELETE FROM accounts WHERE name=?").run(current.name);
       } else if (
         action === "password" &&
         typeof next === "string" &&
-        next.length > 0 &&
+        next.length >= 6 &&
         next.length <= 128
       ) {
         const hash = await argon.hash(next);
@@ -169,46 +198,62 @@ export function accounts(app, io, file) {
             .prepare(
               "UPDATE accounts SET password=? WHERE name=? AND password=?",
             )
-            .run(hash, user, current.password).changes
+            .run(hash, current.name, current.password).changes
         )
           return fail();
       } else if (!["login", "others"].includes(action)) return fail();
       if (action !== "login") {
         for (const [id, s] of sessions)
-          if (s.name === user && (id !== key || action === "delete"))
+          if (s.name === current.name && (id !== key || action === "delete"))
             revoke(id);
         return res.json({});
       }
     }
     revoke(key);
     const raw = randomBytes(32).toString("hex");
-    sessions.set(digest(raw), {
-      name: user,
+    const canonicalName = read().name;
+    save(digest(raw), {
+      name: canonicalName,
       created: Date.now(),
       until: Date.now() + lifetime,
     });
     res.cookie("sesli", raw, {
-      httpOnly: true,
-      sameSite: "strict",
-      secure: req.secure || process.env.PUBLIC_URL?.startsWith("https://"),
+      ...cookieOptions(req),
       maxAge: lifetime,
     });
-    res.json({ name: user });
+    res.json({ name: canonicalName });
   });
   io.use((socket, done) => {
     const key = token(socket.request),
       session = sessions.get(key);
-    const origin = socket.handshake.headers.origin;
-    if (
-      origin &&
-      origin !==
-        (process.env.PUBLIC_URL || "http://" + socket.handshake.headers.host)
-    )
+    if (!trustedOrigin(socket.request))
       return done(new Error("Origin"));
     if (!session || session.until <= Date.now())
       return done(new Error("Giriş gerekli"));
     socket.data = { key, name: session.name };
     done();
+  });
+  const budgets = new Map();
+  io.on("connection", (socket) => {
+    socket.join("session:" + socket.data.key);
+    let budget = budgets.get(socket.data.name);
+    if (!budget) {
+      budget = { allow: eventBudget(), sockets: 0 };
+      budgets.set(socket.data.name, budget);
+    }
+    budget.sockets++;
+    clearTimeout(budget.cleanup);
+    socket.use((packet, next) => {
+      if (budget.allow(packet[0])) return next();
+      const ack = packet.at(-1);
+      if (typeof ack === "function") ack(packet[0] === "manage" ? "Biraz yavaşla." : { error: "Biraz yavaşla; tekrar deneyebilirsin." });
+    });
+    socket.once("disconnect", () => {
+      if (--budget.sockets === 0) {
+        budget.cleanup = setTimeout(() => budgets.delete(socket.data.name), 60000);
+        budget.cleanup.unref();
+      }
+    });
   });
   return db;
 }

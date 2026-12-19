@@ -25,10 +25,10 @@ test("her kullanıcı sunucu oluşturur; sahiplik, kanal ayrımı ve kalıcılı
   const url = `http://127.0.0.1:${app.server.address().port}`;
   async function user(name) {
     const res = await fetch(url + "/api/account/signup", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, password: "1234" }),
+      method: "POST", headers: { Origin: `http://127.0.0.1:${app.server.address().port}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ name, password: "123456" }),
     });
-    const c = client(url, { forceNew: true, ackTimeout: 2000, extraHeaders: { Cookie: res.headers.get("set-cookie").split(";")[0] } });
+    const c = client(url, { forceNew: true, ackTimeout: 2000, extraHeaders: { Origin: `http://127.0.0.1:${app.server.address().port}`, Cookie: res.headers.get("set-cookie").split(";")[0] } });
     c.cookie = res.headers.get("set-cookie").split(";")[0];
     clients.push(c);
     c.on("state", (state) => { c.snapshot = state; });
@@ -77,7 +77,7 @@ test("her kullanıcı sunucu oluşturur; sahiplik, kanal ayrımı ve kalıcılı
   assert.deepEqual(await owner.emitWithAck("settings", { noise: false, quality: 1080, shareAudio: true }), {});
   assert.ok((await other.emitWithAck("settings", { noise: "false", quality: 720, shareAudio: false })).error);
   assert.equal(unrelatedUpdates.length, 0);
-  const mirror = client(url, { forceNew: true, ackTimeout: 2000, extraHeaders: { Cookie: owner.cookie } });
+  const mirror = client(url, { forceNew: true, ackTimeout: 2000, extraHeaders: { Origin: `http://127.0.0.1:${app.server.address().port}`, Cookie: owner.cookie } });
   clients.push(mirror);
   await new Promise((resolve) => mirror.once("connect", resolve));
   const restored = await mirror.emitWithAck("register", "SunucuSahibi");
@@ -87,8 +87,8 @@ test("her kullanıcı sunucu oluşturur; sahiplik, kanal ayrımı ve kalıcılı
   assert.equal(restored.settings.server, first.id);
   assert.equal(restored.state.servers.some((s) => s.id === second.id), false);
   const passwordChanged = await fetch(url + "/api/account/password", {
-    method: "POST", headers: { "Content-Type": "application/json", Cookie: owner.cookie },
-    body: JSON.stringify({ password: "1234", next: "4321" }),
+    method: "POST", headers: { Origin: `http://127.0.0.1:${app.server.address().port}`, "Content-Type": "application/json", Cookie: owner.cookie },
+    body: JSON.stringify({ password: "123456", next: "654321" }),
   });
   assert.equal(passwordChanged.status, 200);
   assert.equal(other.connected, true);

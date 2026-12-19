@@ -11,7 +11,7 @@ test("arkadaş eklenir, istek kabul edilir ve sunucu daveti onaylanır", async (
     for (const [page, name] of [[a, "Burak"], [b, "Mert"]]) {
       await page.goto(url);
       await page.locator("#name-input").fill(name);
-      await page.locator("[name=password]").fill("1234");
+      await page.locator("[name=password]").fill("123456");
       await page.getByRole("button", { name: "Hesap aç", exact: true }).click();
       await expect(page.locator("#connection")).toHaveText("Çevrimiçi");
       await page.locator("#show-friends").click();

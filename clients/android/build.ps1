@@ -3,8 +3,12 @@ $PSNativeCommandUseErrorActionPreference=$true
 if (-not $env:JAVA_HOME) { $env:JAVA_HOME = Split-Path (Split-Path (Get-Command javac).Source) }
 if (-not $env:SESLI_KEYSTORE) { $env:SESLI_KEYSTORE = Join-Path $env:USERPROFILE '.sesli/android-signing/release.jks' }
 if (-not $env:SESLI_STORE_PASSWORD) { $env:SESLI_STORE_PASSWORD = (Get-Content -LiteralPath (Join-Path $env:USERPROFILE '.sesli/android-signing/password.txt') -Raw).Trim() }
-$androidTools=Join-Path $env:LOCALAPPDATA 'Android/Sdk/build-tools/36.0.0'
-$androidJar=Join-Path $env:LOCALAPPDATA 'Android/Sdk/platforms/android-37.0/android.jar'
+$sdk = $env:ANDROID_HOME
+if (-not $sdk) { $sdk = Join-Path $env:LOCALAPPDATA 'Android/Sdk' }
+$androidTools = (Get-ChildItem -LiteralPath (Join-Path $sdk 'build-tools') -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'aapt2.exe') } | Sort-Object Name -Descending | Select-Object -First 1).FullName
+$platform = Get-ChildItem -LiteralPath (Join-Path $sdk 'platforms') -Directory | Where-Object { $_.Name -match '^android-(\d+)(\.\d+)?$' -and [int]$Matches[1] -ge 35 } | Sort-Object Name -Descending | Select-Object -First 1
+if (-not $platform -or -not $androidTools) { throw 'Android SDK platform 35+ ve build-tools gerekli.' }
+$androidJar = Join-Path $platform.FullName 'android.jar'
 $destination=Join-Path $PSScriptRoot '../../packages/Sesli-Android.apk'
 $work=Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
 New-Item -ItemType Directory "$work/classes","$work/dex" | Out-Null

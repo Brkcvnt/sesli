@@ -4,7 +4,11 @@ import { createApp } from "../server.js";
 test("olmayan kanal genel kanalına döner, kaybolan oturum giriş ekranını açar", async ({ page }) => {
   let app = createApp(":memory:");
   const listen = (port) => new Promise((resolve) => app.server.listen(port, "127.0.0.1", resolve));
-  const close = () => new Promise((resolve) => app.io.close(resolve));
+  const close = () => new Promise((resolve) => {
+    app.io.close(resolve);
+    // Restart simulation must also terminate in-flight browser HTTP requests.
+    app.server.closeAllConnections();
+  });
   await listen(0);
   const port = app.server.address().port;
   const url = `http://127.0.0.1:${port}`;
@@ -21,7 +25,7 @@ test("olmayan kanal genel kanalına döner, kaybolan oturum giriş ekranını a�
     await page.goto(url);
     await page.locator("#name-input").fill("YenidenBaglan");
     await expect(page.getByRole("button", { name: "Kurtarma koduyla parola sıfırla" })).toHaveCount(0);
-    await page.locator("[name=password]").fill("1234");
+    await page.locator("[name=password]").fill("123456");
     await page.getByRole("button", { name: "Hesap aç" }).click();
     await expect(page.locator("#connection")).toHaveText("Çevrimiçi");
     await expect(page.locator("#room-title")).toHaveText("genel");
