@@ -3,7 +3,7 @@
 - Hesaba özel sunucular, kalıcı ses/yayın ayarları, arkadaşlık ve onaylı davetler.
 - Sunucu üyeleri için ayrılma; sahipler için sunucuyu silme.
 - Ses kanalına tek tıkla katılım, RNNoise gürültü engelleme, yayını izlemeyi bırakma.
-- Windows uygulamasında WASAPI süreç yakalama: diğer uygulamaların sesi yakalanır, Sesli'nin kendi sesleri dışarıda bırakılır. Windows 10 2004 veya sonrası ve Edge WebView2 Runtime gerekir. .NET çalışma zamanı pakete dahildir.
+- Windows uygulamasında WASAPI süreç yakalama: diğer uygulamaların sesi yakalanır, Sesli'nin kendi sesleri dışarıda bırakılır. Windows 11 / build 20348+ ve Edge WebView2 Runtime gerekir. .NET çalışma zamanı pakete dahildir.
 - Inter yazı tipi, daha okunaklı boyutlar ve daha az gereksiz arayüz güncellemesi.
 
 ## İndirmeler
