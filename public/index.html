@@ -1,123 +1,119 @@
 <!doctype html>
 <html lang="tr">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#13151b" />
-    <title>Sesli — Bir araya gel.</title>
-    <link rel="stylesheet" href="/style.css" />
-  </head>
-  <body>
-    <div class="shell">
-      
-      <aside class="sidebar">
-        <header>
-          <strong>Sesli Topluluğu</strong>
-        </header>
-        <div class="sidebar-body">
-          <div id="rooms"></div>
-          <button id="invite">Davet et</button><a href="/indir.html">Uygulamayı indir</a>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#1a1a1e">
+  <title>Sesli — Bir araya gel.</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="shell">
+    <nav class="rail" aria-label="Sunucu">
+      <a class="server-icon brand-icon" href="/" aria-label="Sesli ana sayfa">s</a>
+      <span class="rail-line"></span>
+      <div id="servers" aria-label="Sunucular"></div>
+      <button id="new-server" class="server-icon download-icon" aria-label="Sunucu oluştur" title="Sunucu oluştur">＋</button>
+      <a class="server-icon download-icon" href="/indir.html" aria-label="Uygulamayı indir">↓</a>
+      <span class="rail-bottom">SESLİ</span>
+    </nav>
+    <aside class="sidebar">
+      <header><strong id="server-name">Sesli Topluluğu</strong><button id="delete-server" hidden aria-label="Sunucuyu sil" title="Sunucuyu sil">×</button></header>
+      <div class="sidebar-body">
+        <p class="sidebar-caption">SOHBET BURADA BAŞLAR</p>
+        <button id="show-friends" class="friends-nav" aria-pressed="false">Arkadaşlar <span id="friend-badge" hidden>0</span></button>
+        <div id="rooms"></div>
+        <a id="invite" href="/" title="Davet bağlantısını kopyala">＋ Arkadaşlarını davet et</a>
+        <button id="leave-server" class="danger" hidden>Sunucudan ayrıl</button>
+        <a href="/indir.html">↓ Uygulamayı indir</a>
+      </div>
+      <div class="profile">
+        <div class="avatar" id="my-avatar">?</div>
+        <div><strong id="my-name">Misafir</strong><small id="connection">Bağlanıyor…</small></div>
+        <button id="rename" aria-label="Hesap ve güvenlik" title="Hesap ve güvenlik">⚙</button>
+      </div>
+    </aside>
+    <main>
+      <header class="topbar">
+        <div><span class="hash">#</span><strong id="room-title">genel</strong><span class="divider"></span><span id="room-description">Metin kanalı</span></div>
+        <nav class="view-tabs" aria-label="Görünüm">
+          <button id="show-people" aria-pressed="true">Çevrim içi</button>
+          <button id="show-chat" aria-pressed="false">Sohbet</button>
+        </nav>
+      </header>
+      <section id="people-view" class="people-view" aria-label="Çevrim içi kullanıcılar">
+        <input id="people-search" type="search" placeholder="Ara" aria-label="Çevrim içi kullanıcı ara">
+        <h2>ÇEVRİM İÇİ — <span id="online-count">0</span></h2>
+        <div id="online-users"></div>
+      </section>
+      <section class="chat" id="chat-view" hidden>
+        <div class="chat-heading"><strong>SOHBET</strong><span>Bir merhaba ile başlar.</span></div>
+        <div id="messages" role="log" aria-label="Mesajlar" aria-live="polite"></div>
+        <form id="message-form">
+          <span class="compose-icon" aria-hidden="true">＋</span>
+          <input id="message" maxlength="2000" placeholder="Odaya bir mesaj bırak…" autocomplete="off" aria-label="Mesaj">
+          <button aria-label="Mesaj gönder">➤</button>
+        </form>
+      </section>
+      <section id="friends-view" class="people-view" aria-label="Arkadaşlar" hidden>
+        <h1>Arkadaşlar</h1>
+        <form id="friend-form" class="friend-form">
+          <label for="friend-name">Kullanıcı adıyla arkadaş ekle</label>
+          <div><input id="friend-name" placeholder="Kullanıcı adı" maxlength="24" required autocomplete="off"><button class="primary">İstek gönder</button></div>
+        </form>
+        <p id="friend-feedback" role="status"></p>
+        <h2>ARKADAŞLARIN</h2><div id="friend-list"></div>
+        <h2>GELEN İSTEKLER</h2><div id="friend-incoming"></div>
+        <h2>GÖNDERİLEN İSTEKLER</h2><div id="friend-outgoing"></div>
+        <h2>SUNUCU DAVETLERİ</h2><div id="friend-invitations"></div>
+      </section>
+    </main>
+    <aside class="members">
+      <h2 class="activity-title">Şimdi aktif</h2>
+      <section class="voice-stage" aria-label="Sesli sohbet">
+        <div class="stage-heading"><span class="eyebrow">SES KANALI</span><span id="voice-count">0 kişi seste</span></div>
+        <h1 id="voice-title">Sohbet Salonu</h1>
+        <div id="voice-people" class="voice-people"></div>
+        <div class="voice-actions">
+          <button id="join-voice" class="primary">♫ Sesli sohbete katıl</button>
+          <button id="share" hidden>Ekran paylaş</button>
+          <button id="mute" hidden>Mikrofonu kapat</button>
+          <button id="deafen" hidden>Sesi kapat</button>
+          <button id="leave-voice" class="danger" hidden>Ayrıl</button>
         </div>
-        <div class="profile">
-          <div class="avatar" id="my-avatar">?</div>
-          <div>
-            <strong id="my-name">Misafir</strong
-            ><small id="connection">Bağlanıyor…</small>
-          </div>
-          <button id="rename" title="Adını değiştir">✎</button>
+        <label class="share-sound"><input id="share-audio" type="checkbox"> Ekran sesini de paylaş</label>
+        <p class="share-hint">Ses için paylaşım penceresindeki ses paylaşımını da aç.</p>
+        <details class="audio-settings">
+          <summary>Ses ve yayın ayarları</summary>
+          <select id="quality" aria-label="Yayın kalitesi"><option value="720">720p · 60 FPS</option><option value="1080">1080p · 60 FPS</option></select>
+          <label><input type="checkbox" checked id="noise"> Gürültü engelleme</label>
+          <p id="noise-status" role="status">Ses bağlantısında etkinleşir.</p>
+        </details>
+        <div id="screens"></div>
+        <div id="voice-status" aria-live="polite"></div>
+        <div id="share-recovery" class="voice-actions" hidden>
+          <p class="share-hint">Sekme sesi için paylaşım penceresinde sesli Chrome sekmesini seç.</p>
+          <button id="retry-share-tab">Sekme sesiyle tekrar dene</button>
+          <button id="retry-share-silent">Sessiz tekrar dene</button>
         </div>
-      </aside>
-      <main>
-        <header class="topbar">
-          <div>
-            <span class="hash">#</span
-            ><strong id="room-title">Sohbet Salonu</strong
-            ><span class="divider"></span
-            ><span id="room-description">Günün nasıl geçti?</span>
-          </div>
-          <span class="live-dot">Canlı</span>
-        </header>
-        <section class="voice-stage">
-          <div class="stage-heading">
-            <span class="eyebrow">SES KANALI</span
-            ><span id="voice-count">0 kişi seste</span>
-          </div>
-          <h1 id="voice-title">Sohbet Salonu</h1>
-          
-          <div id="voice-people" class="voice-people">
-            <div class="empty-voice">♫<span>İlk ses senden gelsin.</span></div>
-          </div>
-          <div class="voice-actions"><button hidden id="share">Ekran paylaş</button>
-            <button id="join-voice" class="primary">
-              ♫ &nbsp; Sesli sohbete katıl</button
-            ><button id="mute" hidden>Mikrofonu kapat</button
-            ><button id="deafen" hidden>Sesi kapat</button
-            ><button id="leave-voice" class="danger" hidden>Ayrıl</button>
-          </div>
-          <details class="audio-settings"><summary>Ses ve yayın ayarları</summary><select id="quality" aria-label="Yayın kalitesi">
-            <option value="720">720p · 60 FPS</option>
-            <option value="1080">1080p · 60 FPS</option>
-          </select>
-
-          <label
-            ><input type="checkbox" checked id="noise" /> Gürültü
-            engelleme</label
-          >
-</details>          <div id="screens"></div>
-          <div id="voice-status" aria-live="polite"></div>
-        </section>
-        <section class="chat">
-          <div class="chat-heading">
-            <strong><span class="hash">#</span> metin kanalı</strong
-            >
-          </div>
-          <div
-            id="messages"
-            role="log"
-            aria-label="Mesajlar"
-            aria-live="polite"
-          ></div>
-          <form id="message-form">
-            <span class="compose-icon">＋</span
-            ><input
-              id="message"
-              maxlength="2000"
-              placeholder="Odaya bir mesaj bırak…"
-              autocomplete="off"
-              aria-label="Mesaj"
-            /><button aria-label="Mesaj gönder">➤</button>
-          </form>
-          
-        </section>
-      </main>
-      <aside class="members">
-        <div class="members-title">
-          ODADAKİLER <span id="member-count">0</span>
-        </div>
-        <div id="members"></div>
-        
-      </aside>
-    </div>
-    <dialog id="welcome">
-      <form id="name-form">
-        <div class="welcome-logo">s<span>•</span></div>
-        <p class="eyebrow">SESLİ'YE HOŞ GELDİN</p>
-        <h2>Sesine bir isim ver.</h2>
-        <p>Arkadaşların seni hangi isimle görsün?</p>
-        <input
-          id="name-input"
-          minlength="1"
-          maxlength="24"
-          required
-          placeholder="Görünen adın"
-          autocomplete="nickname"
-          aria-label="Görünen adın"
-        /><button class="primary">Sohbete başla →</button
-        ><small>Hesap gerektirmez. Bir isim yeter.</small>
-      </form>
-    </dialog>
-    <div id="toast" role="status"></div>
-    <script src="/socket.io/socket.io.js"></script>
-    <script type="module" src="/app.js"></script>
-  </body>
+      </section>
+      <div class="members-title">KANALDAKİLER <span id="member-count">0</span></div>
+      <div id="members"></div>
+    </aside>
+  </div>
+  <dialog id="welcome"><form id="name-form"></form></dialog>
+  <dialog id="server-dialog">
+    <form id="server-form">
+      <h2>Sunucu oluştur</h2>
+      <label for="server-input">Sunucu adı</label>
+      <input id="server-input" placeholder="Arkadaş grubun, oyun ekibin…" required maxlength="32">
+      <p>Sunucun yalnızca senin ve davetle katılanların listesinde görünür.</p>
+      <p id="server-error" role="status"></p>
+      <div class="dialog-actions"><button type="button" id="cancel-server">Vazgeç</button><button class="primary">Oluştur</button></div>
+    </form>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
 </html>

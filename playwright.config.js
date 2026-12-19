@@ -3,7 +3,7 @@ export default defineConfig({
   testDir: "./e2e",
   timeout: 30510,
   use: {
-    baseURL: "http://localhost:3051",
+    baseURL: "http://localhost:3052",
     launchOptions: {
       args: [
         "--auto-select-desktop-capture-source=Entire screen",
@@ -13,9 +13,9 @@ export default defineConfig({
     },
   },
   webServer: {
-    env: { PORT: "3051", DB_FILE: ":memory:" },
+    env: { PORT: "3052", DB_FILE: ":memory:", CI: "1" },
     command: "node server.js",
-    url: "http://localhost:3051",
+    url: "http://localhost:3052",
     reuseExistingServer: !process.env.CI,
   },
 });

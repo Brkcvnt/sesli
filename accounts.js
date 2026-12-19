@@ -17,10 +17,12 @@ export function accounts(app, io, file) {
   mkdirSync("data", { recursive: true });
   const db = new DatabaseSync(file);
   db.exec(`PRAGMA secure_delete=ON;
- CREATE TABLE IF NOT EXISTS accounts(name TEXT PRIMARY KEY, password TEXT, secret TEXT, last INTEGER DEFAULT -1, recovery TEXT);
+ CREATE TABLE IF NOT EXISTS accounts(name TEXT PRIMARY KEY, password TEXT, secret TEXT, last INTEGER DEFAULT -1);
  CREATE TABLE IF NOT EXISTS admins(name TEXT PRIMARY KEY REFERENCES accounts(name) ON DELETE CASCADE);
  CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,name TEXT UNIQUE);
  `);
+  if (db.prepare("PRAGMA table_info(accounts)").all().some((c) => c.name === "recovery"))
+    db.exec("ALTER TABLE accounts DROP COLUMN recovery");
   const sessions = new Map();
   function revoke(key) {
     sessions.delete(key);
@@ -34,7 +36,10 @@ export function accounts(app, io, file) {
   app.use(
     helmet({
       contentSecurityPolicy: {
-        directives: { mediaSrc: ["'self'", "blob:"], connectSrc: ["'self'"] },
+        directives: {
+          mediaSrc: ["'self'", "blob:"], connectSrc: ["'self'"],
+          scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
+        },
       },
     }),
   );
@@ -85,24 +90,22 @@ export function accounts(app, io, file) {
       typeof user !== "string" ||
       !/^[\p{L}\d_-]{3,24}$/u.test(user) ||
       typeof password !== "string" ||
-      password.length < 12 ||
+      password.length === 0 ||
       password.length > 128 ||
       typeof code !== "string"
     )
       return fail(
-        "Ad 3–24 harf, rakam, _ veya - içermeli. Parola 12–128 karakter olmalı.",
+        "Ad 3–24 harf, rakam, _ veya - içermeli. Parola boş olmamalı ve en fazla 128 karakter olmalı.",
       );
     const account = read();
-    let recovery;
     if (action === "signup" && !active) {
       const hash = await argon.hash(password);
-      recovery = randomBytes(16).toString("hex");
       if (
         !db
           .prepare(
-            "INSERT OR IGNORE INTO accounts(name,password,recovery) VALUES(?,?,?)",
+            "INSERT OR IGNORE INTO accounts(name,password) VALUES(?,?)",
           )
-          .run(user, hash, digest(recovery)).changes
+          .run(user, hash).changes
       )
         return fail("Bu ad kullanımda.");
       if (
@@ -111,24 +114,6 @@ export function accounts(app, io, file) {
       )
         db.prepare("INSERT INTO admins VALUES(?)").run(user);
     } else {
-      if (action === "reset" && !active) {
-        if (!account || digest(code) !== account.recovery || account.secret)
-          return fail(
-            "Kurtarma kodunu kontrol et. İki adımlı hesaplarda doğrulayıcı gerekir.",
-          );
-        const hash = await argon.hash(password);
-        recovery = randomBytes(16).toString("hex");
-        if (
-          !db
-            .prepare(
-              "UPDATE accounts SET password=?, recovery=? WHERE name=? AND recovery=? AND secret IS NULL",
-            )
-            .run(hash, digest(recovery), user, account.recovery).changes
-        )
-          return fail();
-        for (const [id, s] of sessions) if (s.name === user) revoke(id);
-        return res.json({ recovery });
-      }
       if (
         !account ||
         !(await argon.verify(account.password, password)) ||
@@ -174,7 +159,7 @@ export function accounts(app, io, file) {
       } else if (
         action === "password" &&
         typeof next === "string" &&
-        next.length >= 12 &&
+        next.length > 0 &&
         next.length <= 128
       ) {
         const hash = await argon.hash(next);
@@ -208,7 +193,7 @@ export function accounts(app, io, file) {
       secure: req.secure || process.env.PUBLIC_URL?.startsWith("https://"),
       maxAge: lifetime,
     });
-    res.json({ name: user, recovery });
+    res.json({ name: user });
   });
   io.use((socket, done) => {
     const key = token(socket.request),

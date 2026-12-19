@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
 RUN mkdir data && chown node data
-COPY accounts.js server.js ./
+COPY accounts.js friends.js server.js ./
 COPY public ./public
 ENV NODE_ENV=production
 EXPOSE 3000

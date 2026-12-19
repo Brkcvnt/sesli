@@ -13,3 +13,58 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+  windows:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      # Hosted runners have no playback device; the audio self-check runs locally.
+      - run: ./clients/windows/build.ps1 -SkipAudioSelfTest
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: packages/Sesli-Kurulum.exe
+          if-no-files-found: error
+  linux:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 clients/linux/build.py
+      - run: dpkg-deb --info packages/Sesli-Linux.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: packages/Sesli-Linux.deb
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - name: Verify signed Android package
+        run: |
+          signer=$(rg --files "$ANDROID_HOME/build-tools" -g apksigner | sort -V | tail -n1)
+          "$signer" verify --verbose packages/Sesli-Android.apk
+          cp packages/Sesli-Android.apk release/
+      - name: Publish versioned release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
+          (cd release && sha256sum * > SHA256SUMS.txt)
+          gh release create "$tag" release/* --target "$GITHUB_SHA" --title "Sesli $tag" --notes-file RELEASE_NOTES.md --latest

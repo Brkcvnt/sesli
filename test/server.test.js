@@ -43,6 +43,8 @@ test(
     assert.equal((await message).body, "<script>test</script>");
     const history = await b.emitWithAck("join", "lounge");
     assert.equal(history.length, 1);
+    assert.equal(await b.timeout(1000).emitWithAck("join", "silinmis-kanal"), null);
+    assert.equal((await b.emitWithAck("join", "lounge")).length, 1);
     assert.equal(leaked, false);
     await a.emitWithAck("voice", "salon");
     await b.emitWithAck("voice", "salon");

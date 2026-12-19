@@ -1,17 +1,24 @@
 let voiceRoom = "salon",
   admin = false;
 import { authenticate } from "./account.js";
+import { createMicrophone } from "./audio.js";
+import { startSystemAudio } from "./native-audio.js";
 const username = await authenticate();
 const $ = (id) => document.getElementById(id);
 const socket = io({ autoConnect: false });
+let serverId = "community";
 let me,
   room = "lounge",
-  state = { rooms: [], users: [] },
+  state = { servers: [], rooms: [], users: [] },
   stream,
+  microphone,
+  microphoneRequest,
   muted = false,
   deafened = false,
   generation = 0;
 const peers = new Map();
+let socialState = { friends: [], incoming: [], outgoing: [], invitations: [] };
+let renderedServers, renderedServerId;
 const config = fetch("/api/config").then((r) => r.json());
 const toast = (text) => {
   $("toast").textContent = text;
@@ -29,19 +36,220 @@ function node(tag, cls, text) {
 function avatar(name) {
   return node("div", "avatar", initials(name));
 }
+function showChat(chat) {
+  $("friends-view").hidden = true;
+  $("show-friends").setAttribute("aria-pressed", "false");
+  $("chat-view").hidden = !chat;
+  $("people-view").hidden = chat;
+  $("show-chat").setAttribute("aria-pressed", String(chat));
+  $("show-people").setAttribute("aria-pressed", String(!chat));
+}
+$("show-chat").onclick = () => showChat(true);
+$("show-people").onclick = () => showChat(false);
+$("people-search").oninput = render;
+$("show-friends").onclick = () => {
+  $("friends-view").hidden = false;
+  $("people-view").hidden = true;
+  $("chat-view").hidden = true;
+  $("show-people").setAttribute("aria-pressed", "false");
+  $("show-chat").setAttribute("aria-pressed", "false");
+  $("show-friends").setAttribute("aria-pressed", "true");
+};
+async function socialAction(event, request, message) {
+  try {
+    const result = await socket.timeout(5000).emitWithAck(event, request);
+    if (result.error) throw Error(result.error);
+    $("friend-feedback").textContent = message;
+    return result;
+  } catch (error) {
+    $("friend-feedback").textContent = error.message || "İşlem tamamlanamadı.";
+    return null;
+  }
+}
+$("friend-form").onsubmit = async (event) => {
+  event.preventDefault();
+  event.submitter.disabled = true;
+  const result = await socialAction("friend", { action: "request", name: $("friend-name").value }, "Arkadaşlık isteği gönderildi.");
+  if (result) $("friend-form").reset();
+  event.submitter.disabled = false;
+};
+function renderFriends() {
+  const count = socialState.incoming.length + socialState.invitations.length;
+  $("friend-badge").textContent = count;
+  $("friend-badge").hidden = !count;
+  for (const [id, rows] of [["friend-list", socialState.friends], ["friend-incoming", socialState.incoming],
+    ["friend-outgoing", socialState.outgoing], ["friend-invitations", socialState.invitations]]) {
+    const container = $(id);
+    container.replaceChildren();
+    for (const person of rows) {
+      const row = node("div", "friend-row");
+      const label = node("div", "user-label");
+      label.append(node("strong", "", person.name));
+      if (id === "friend-list") label.append(node("small", "", person.online ? "Çevrim içi" : "Çevrim dışı"));
+      if (id === "friend-invitations") label.append(node("small", "", person.sender + " seni davet etti"));
+      row.append(avatar(person.name), label);
+      const actions = node("div", "friend-actions");
+      function button(text, handler) {
+        const control = node("button", "", text);
+        control.onclick = async () => {
+          control.disabled = true;
+          try { await handler(); } finally { control.disabled = false; }
+        };
+        actions.append(control);
+        return control;
+      }
+      if (id === "friend-list") {
+        const invite = button("Sunucuya davet et", () => socialAction("inviteFriend", { name: person.name, server: serverId }, "Sunucu daveti gönderildi."));
+        invite.disabled = serverId === "community";
+        if (invite.disabled) invite.title = "Davet için kendi sunucularından birini seç.";
+        button("Kaldır", () => {
+          if (confirm(person.name + " arkadaşlarından çıkarılsın mı?"))
+            return socialAction("friend", { action: "remove", name: person.name }, "Arkadaş kaldırıldı.");
+        });
+      } else if (id === "friend-invitations") {
+        button("Katıl", async () => {
+          const result = await socialAction("answerInvite", { id: person.id, accept: true }, "Sunucuya katıldın.");
+          if (result?.id) await selectServer(result.id);
+        });
+        button("Reddet", () => socialAction("answerInvite", { id: person.id, accept: false }, "Davet reddedildi."));
+      } else {
+        if (id === "friend-incoming") button("Kabul et", () => socialAction("friend", { action: "accept", name: person.name }, "Arkadaşlık isteği kabul edildi."));
+        button(id === "friend-incoming" ? "Reddet" : "İptal et", () => socialAction("friend", { action: "remove", name: person.name }, "İstek kaldırıldı."));
+      }
+      row.append(actions);
+      container.append(row);
+    }
+    if (!rows.length) container.append(node("p", "empty-list", "Henüz kayıt yok."));
+  }
+}
+socket.on("social", (value) => {
+  socialState = value;
+  renderFriends();
+});
+async function saveSettings() {
+  if (!me) return;
+  try {
+    const result = await socket.timeout(5000).emitWithAck("settings", {
+      noise: $("noise").checked, quality: Number($("quality").value), shareAudio: $("share-audio").checked,
+    });
+    if (result.error) throw Error(result.error);
+  } catch {
+    toast("Kişisel ayarlar kaydedilemedi. Tekrar dene.");
+  }
+}
+async function applySettings(value) {
+  $("noise").checked = value.noise;
+  $("quality").value = value.quality;
+  if (!display) $("share-audio").checked = value.shareAudio;
+  const current = microphone;
+  if (current) {
+    try {
+      await current.setNoiseSuppression(value.noise);
+      if (current === microphone) noiseStatus();
+    } catch { toast("Mikrofon ayarı uygulanamadı."); }
+  }
+}
+$("quality").onchange = saveSettings;
+$("share-audio").onchange = saveSettings;
+socket.on("settings", applySettings);
+async function selectServer(id) {
+  if (!me) return;
+  generation++;
+  stopVoice();
+  try {
+    const result = await socket.timeout(5000).emitWithAck("selectServer", id);
+    if (result.error) {
+      if (id !== "community") return selectServer("community");
+      return toast(result.error);
+    }
+    if (!socket.connected) return;
+    state = result.state;
+    serverId = state.server;
+    const channels = state.rooms;
+    voiceRoom = channels.find((r) => r.kind === "voice").id;
+    $("message").value = "";
+    $("messages").replaceChildren();
+    joinRoom(channels.find((r) => r.kind === "text").id);
+    render();
+    renderFriends();
+  } catch {
+    toast("Sunucuya geçilemedi. Tekrar dene.");
+  }
+}
+$("new-server").onclick = () => {
+  if (!me) return toast("Önce sunucuya bağlanmalısın.");
+  $("server-form").reset();
+  $("server-error").textContent = "";
+  $("server-dialog").showModal();
+};
+$("cancel-server").onclick = () => $("server-dialog").close();
+$("server-form").onsubmit = async (event) => {
+  event.preventDefault();
+  const button = event.submitter;
+  button.disabled = true;
+  try {
+    const result = await socket.timeout(5000).emitWithAck("manageServer", { name: $("server-input").value });
+    if (result.error) throw Error(result.error);
+    $("server-dialog").close();
+    selectServer(result.id);
+  } catch (error) {
+    $("server-error").textContent = error.message || "Sunucu oluşturulamadı.";
+  } finally {
+    button.disabled = false;
+  }
+};
+$("delete-server").onclick = async () => {
+  const current = state.servers.find((s) => s.id === serverId);
+  if (!current || !confirm(current.name + " sunucusu ve tüm kanalları kalıcı olarak silinsin mi?")) return;
+  try {
+    const result = await socket.timeout(5000).emitWithAck("manageServer", { id: current.id });
+    if (result.error) toast(result.error);
+  } catch {
+    toast("Sunucu silinemedi. Tekrar dene.");
+  }
+};
+$("leave-server").onclick = async () => {
+  const current = state.servers.find((s) => s.id === serverId);
+  if (!current || !confirm(current.name + " sunucusundan ayrılmak istiyor musun?")) return;
+  try {
+    const result = await socket.timeout(5000).emitWithAck("leaveServer", current.id);
+    if (result.error) toast(result.error);
+  } catch { toast("Sunucudan ayrılınamadı. Tekrar dene."); }
+};
 function register() {
   const name = username;
-  socket.emit("register", name, (data) => {
+  socket.emit("register", name, async (data) => {
     me = data.id;
     admin = data.admin;
+    const previous = data.settings.server;
+    applySettings(data.settings);
+    state = data.state;
+    socialState = data.social;
+    renderFriends();
+    serverId = "community";
     render();
     $("my-name").textContent = name;
     $("my-avatar").textContent = initials(name);
     $("connection").textContent = "Çevrimiçi";
-    joinRoom(room);
+    const url = new URL(location.href);
+    const invite = url.searchParams.get("invite");
+    if (invite) {
+      try {
+        const result = await socket.timeout(5000).emitWithAck("joinInvite", invite);
+        if (result.error) throw Error(result.error);
+        url.searchParams.delete("invite");
+        history.replaceState(null, "", url);
+        return selectServer(result.id);
+      } catch (error) { toast(error.message || "Davete katılınamadı."); }
+    }
+    if (previous === "community") joinRoom(room);
+    else selectServer(previous);
   });
 }
 socket.on("connect", register);
+socket.on("connect_error", (error) => {
+  if (error.message === "Giriş gerekli") location.reload();
+});
 socket.on("disconnect", () => {
   generation++;
   stopVoice(false);
@@ -49,7 +257,8 @@ socket.on("disconnect", () => {
   $("connection").textContent = "Yeniden bağlanıyor…";
   $("voice-status").textContent = "Sunucu bağlantısı kesildi.";
 });
-socket.on("closed", () => joinRoom("lounge"));
+socket.on("closed", () => joinRoom(state.rooms.find((r) => r.server === serverId && r.kind === "text")?.id || "lounge"));
+socket.on("serverClosed", () => selectServer("community"));
 socket.on("disconnect", (reason) => {
   if (reason === "io server disconnect") location.reload();
 });
@@ -61,7 +270,7 @@ function selectVoice(id) {
   voiceRoom = id;
   render();
 }
-socket.on("voiceClosed", () => selectVoice("salon"));
+socket.on("voiceClosed", () => selectVoice(state.rooms.find((r) => r.server === serverId && r.kind === "voice")?.id || "salon"));
 window.addEventListener("keydown", (event) => {
   if (
     event.ctrlKey &&
@@ -79,6 +288,8 @@ function joinRoom(id) {
   if (!me) return;
   room = id;
   socket.emit("join", id, (messages) => {
+    if (messages === null) return joinRoom(state.rooms.find((r) => r.server === serverId && r.kind === "text")?.id || "lounge");
+    if (id !== room) return;
     $("messages").replaceChildren();
     if (!messages.length) {
       const box = node("div", "chat-empty");
@@ -92,17 +303,53 @@ function joinRoom(id) {
   });
 }
 socket.on("state", (next) => {
-  state = next;
-  peers.forEach(
-    (p, id) =>
-      (p.video.hidden = !state.users.find((u) => u.id === id)?.sharing),
-  );
+  if (next.server !== serverId) return;
+  state = { ...state, ...next };
+  if (!state.servers.some((s) => s.id === serverId)) selectServer("community");
+  peers.forEach((p, id) => updateScreen(p, id));
   render();
   syncPeers();
 });
+socket.on("servers", (servers) => {
+  state.servers = servers;
+  render();
+});
 function render() {
-  if (state.rooms.length && !state.rooms.some((r) => r.id === voiceRoom))
-    selectVoice("salon");
+  const channels = state.rooms.filter((r) => r.server === serverId);
+  const online = state.users.filter((u) => u.server === serverId);
+  const textCounts = new Map(), voiceMembers = new Map();
+  for (const user of online) {
+    if (user.room) textCounts.set(user.room, (textCounts.get(user.room) || 0) + 1);
+    if (user.voice && user.voiceRoom) {
+      if (!voiceMembers.has(user.voiceRoom)) voiceMembers.set(user.voiceRoom, []);
+      voiceMembers.get(user.voiceRoom).push(user);
+    }
+  }
+  const currentServer = state.servers.find((s) => s.id === serverId);
+  const canManage = (serverId === "community" && admin) || currentServer?.owner === username;
+  const inviteUrl = new URL(location.origin + location.pathname);
+  if (currentServer?.invite) inviteUrl.searchParams.set("invite", currentServer.invite);
+  $("invite").href = inviteUrl;
+  $("server-name").textContent = currentServer?.name || "Sesli Topluluğu";
+  $("delete-server").hidden = !canManage || serverId === "community";
+  $("leave-server").hidden = serverId === "community";
+  $("leave-server").disabled = currentServer?.owner === username;
+  $("leave-server").title = currentServer?.owner === username ? "Sunucu sahibi ayrılmak için sunucuyu silmelidir." : "Üyeliğini sonlandır";
+  if (renderedServers !== state.servers || renderedServerId !== serverId) {
+  renderedServers = state.servers;
+  renderedServerId = serverId;
+  $("servers").replaceChildren();
+  for (const s of state.servers) {
+    const button = node("button", "server-icon" + (s.id === serverId ? " current-server" : ""), initials(s.name));
+    button.title = s.name;
+    button.setAttribute("aria-label", s.name + " sunucusuna geç");
+    button.setAttribute("aria-pressed", String(s.id === serverId));
+    button.onclick = () => { if (s.id !== serverId) selectServer(s.id); };
+    $("servers").append(button);
+  }
+  }
+  if (channels.length && !channels.some((r) => r.id === voiceRoom))
+    selectVoice(channels.find((r) => r.kind === "voice").id);
   const current = state.rooms.find((r) => r.id === room);
   if (current) {
     $("room-title").textContent = current.name;
@@ -117,7 +364,7 @@ function render() {
       "section-title",
       text ? "METİN KANALLARI" : "SES KANALLARI",
     );
-    if (admin) {
+    if (canManage) {
       const add = node("button", "", "+");
       add.title = text ? "Metin kanalı oluştur" : "Ses kanalı oluştur";
       add.onclick = () => {
@@ -130,26 +377,36 @@ function render() {
       heading.append(add);
     }
     $("rooms").append(heading);
-    for (const channel of state.rooms.filter((r) => r.kind === kind)) {
+    for (const channel of channels.filter((r) => r.kind === kind)) {
       const row = node("div", "channel");
       const selected = channel.id === (text ? room : voiceRoom);
-      const button = node("button", selected ? "room active" : "room");
+      const connected = !text && state.users.some((u) => u.id === me && u.voice && u.voiceRoom === channel.id);
+      const button = node("button", "room" + (selected ? " active" : "") + (connected ? " voice-connected" : ""));
       button.setAttribute("aria-pressed", String(selected));
-      const count = state.users.filter(
-        (u) => (text ? u.room : u.voiceRoom) === channel.id,
-      ).length;
+      const count = text ? textCounts.get(channel.id) || 0 : voiceMembers.get(channel.id)?.length || 0;
       button.append(
-        node("span", "room-symbol", text ? "#" : "♫"),
+        node("span", "room-symbol", text ? "#" : "♬"),
         node("strong", "", channel.name),
         node("span", "room-count", String(count)),
       );
       button.onclick = () => {
-        if (selected) return;
-        if (text) joinRoom(channel.id);
-        else selectVoice(channel.id);
+        if (!text) {
+          if (connected) return;
+          selectVoice(channel.id);
+          joinVoice();
+          return;
+        }
+        if (selected) {
+          if (text) showChat(true);
+          return;
+        }
+        if (text) {
+          joinRoom(channel.id);
+          showChat(true);
+        }
       };
       row.append(button);
-      if (admin && channel.id.includes("-")) {
+      if (canManage && channel.id.includes("-") && channels.filter((r) => r.kind === kind).length > 1) {
         const remove = node("button", "", "×");
         remove.title = channel.name + " kanalını sil";
         remove.onclick = () => {
@@ -161,11 +418,43 @@ function render() {
         row.append(remove);
       }
       $("rooms").append(row);
+      if (!text) {
+        const participants = node("div", "channel-members");
+        participants.setAttribute("role", "group");
+        participants.setAttribute("aria-label", channel.name + " katılımcıları");
+        for (const user of voiceMembers.get(channel.id) || []) {
+          const member = node("div", "channel-member" + (user.muted ? " is-muted" : ""));
+          member.append(avatar(user.name), node("span", "channel-member-name", user.name));
+          if (user.sharing) member.append(node("span", "live-badge", "YAYINDA"));
+          if (user.muted) member.append(node("span", "muted-badge", "sessiz"));
+          participants.append(member);
+        }
+        $("rooms").append(participants);
+      }
     }
   }
+  const search = $("people-search").value.toLocaleLowerCase("tr");
+  $("online-count").textContent = online.length;
+  $("online-users").replaceChildren();
+  for (const user of online.filter((u) => u.name.toLocaleLowerCase("tr").includes(search))) {
+    const row = node("div", "online-user");
+    const label = node("div", "user-label");
+    label.append(node("strong", "", user.name + (user.id === me ? " (sen)" : "")),
+      node("small", "", user.sharing ? "Ekranını paylaşıyor" : user.voice ? "Sesli sohbette" : "Çevrim içi"));
+    const open = node("button", "open-chat", "↗");
+    open.setAttribute("aria-label", user.name + " ile ortak kanala git");
+    open.onclick = () => {
+      if (user.room) joinRoom(user.room);
+      showChat(true);
+    };
+    row.append(avatar(user.name), label, open);
+    $("online-users").append(row);
+  }
+  if (!$("online-users").children.length)
+    $("online-users").append(node("p", "empty-list", search ? "Aramana uygun kimse bulunamadı." : "Henüz kimse çevrim içi değil."));
   $("voice-title").textContent =
     state.rooms.find((r) => r.id === voiceRoom)?.name || "Ses kanalı";
-  const members = state.users.filter(
+  const members = online.filter(
     (u) => u.room === room || u.voiceRoom === voiceRoom,
   );
 
@@ -247,13 +536,19 @@ function closePeer(id) {
   if (peer) {
     peer.pc.close();
     peer.video.remove();
+    peer.card.remove();
     peer.audio.remove();
+    peer.screenAudio.remove();
     peers.delete(id);
   }
 }
 function stopVoice(notify = true) {
   endShare();
+  microphoneRequest?.abort();
+  microphoneRequest = null;
   stream?.getTracks().forEach((t) => t.stop());
+  microphone?.stop();
+  microphone = null;
   stream = null;
   [...peers.keys()].forEach(closePeer);
   muted = false;
@@ -261,11 +556,21 @@ function stopVoice(notify = true) {
   $("mute").textContent = "Mikrofonu kapat";
   $("deafen").textContent = "Sesi kapat";
   voiceControls(false);
+  $("join-voice").disabled = false;
   $("voice-status").textContent = "";
+  $("share-recovery").hidden = true;
+  $("noise-status").textContent = "Ses bağlantısında etkinleşir.";
   if (notify && socket.connected) socket.emit("voice", false);
 }
-$("join-voice").onclick = async () => {
+function noiseStatus() {
+  $("noise-status").textContent = !$("noise").checked ? "Gürültü engelleme kapalı." :
+    microphone?.enhanced ? "Gelişmiş gürültü engelleme açık (RNNoise)." : "Temel tarayıcı filtresi açık; gelişmiş filtre yüklenemedi.";
+}
+async function joinVoice() {
   if (!me) return toast("Önce sunucuya bağlanmalısın.");
+  microphoneRequest?.abort();
+  const request = new AbortController();
+  microphoneRequest = request;
   const version = ++generation;
   $("join-voice").disabled = true;
   try {
@@ -273,19 +578,23 @@ $("join-voice").onclick = async () => {
       throw new Error(
         "Mikrofon için HTTPS veya localhost üzerinden açmalısın.",
       );
-    const media = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: $("noise").checked,
-        autoGainControl: true,
-      },
-      video: false,
-    });
+    const noiseEnabled = $("noise").checked;
+    const media = await createMicrophone(noiseEnabled, request.signal);
     if (version !== generation) {
-      media.getTracks().forEach((t) => t.stop());
+      media.stop();
       return;
     }
-    stream = media;
+    microphone = media;
+    stream = media.stream;
+    if (noiseEnabled !== $("noise").checked) await media.setNoiseSuppression($("noise").checked);
+    if (version !== generation) return;
+    if (media.processor) media.processor.onprocessorerror = () => {
+      if (microphone !== media) return;
+      generation++;
+      stopVoice();
+      toast("Gürültü filtresi durdu. Ses kanalına tekrar katıl.");
+    };
+    noiseStatus();
     const result = await socket.timeout(5000).emitWithAck("voice", voiceRoom);
     if (version !== generation) return;
     if (result.error) throw new Error(result.error);
@@ -303,9 +612,10 @@ $("join-voice").onclick = async () => {
       );
     }
   } finally {
-    $("join-voice").disabled = false;
+    if (version === generation) $("join-voice").disabled = false;
   }
-};
+}
+$("join-voice").onclick = joinVoice;
 $("leave-voice").onclick = () => {
   generation++;
   stopVoice();
@@ -313,14 +623,35 @@ $("leave-voice").onclick = () => {
 $("mute").onclick = () => {
   muted = !muted;
   stream?.getAudioTracks().forEach((t) => (t.enabled = !muted));
+  microphone?.input.getAudioTracks().forEach((t) => (t.enabled = !muted));
   socket.emit("muted", muted);
   $("mute").textContent = muted ? "Mikrofonu aç" : "Mikrofonu kapat";
 };
 $("deafen").onclick = () => {
   deafened = !deafened;
   peers.forEach((p) => (p.audio.muted = deafened));
+  peers.forEach((p) => (p.screenAudio.muted = deafened || !p.watching));
   $("deafen").textContent = deafened ? "Sesi aç" : "Sesi kapat";
 };
+function updateScreen(peer, id) {
+  const sharing = !!state.users.find((u) => u.id === id)?.sharing;
+  peer.card.hidden = !sharing;
+  peer.video.hidden = !sharing || !peer.watching;
+  peer.watch.textContent = peer.watching ? "İzlemeyi bırak" : "Yayını izle";
+  peer.screenAudio.muted = deafened || !peer.watching;
+  if (sharing && peer.watching) {
+    if (peer.video.srcObject !== peer.videoStream) peer.video.srcObject = peer.videoStream || null;
+    if (peer.screenAudio.srcObject !== peer.screenStream) {
+      peer.screenAudio.srcObject = peer.screenStream || null;
+      if (peer.screenStream) peer.screenAudio.play().catch(() => toast("Yayın sesi için sayfaya tıkla."));
+    }
+  } else {
+    peer.video.pause();
+    peer.video.srcObject = null;
+    peer.screenAudio.pause();
+    peer.screenAudio.srcObject = null;
+  }
+}
 async function makePeer(id) {
   if (peers.has(id)) return peers.get(id);
   const { iceServers } = await config;
@@ -342,13 +673,30 @@ async function makePeer(id) {
   video.controls = true;
   video.muted = true;
   video.playsInline = true;
-  $("screens").append(video);
-  const peer = { pc, audio, video, candidates: [] };
+  const card = node("section", "screen-card");
+  card.hidden = true;
+  const heading = node("div", "screen-heading");
+  const watch = node("button", "", "İzlemeyi bırak");
+  heading.append(node("strong", "", state.users.find((u) => u.id === id)?.name || "Yayın"), watch);
+  card.append(heading, video);
+  $("screens").append(card);
+  const screenAudio = document.createElement("audio");
+  screenAudio.className = "screen-audio";
+  screenAudio.autoplay = true;
+  screenAudio.muted = deafened;
+  document.body.append(screenAudio);
+  const peer = { pc, audio, video, card, watch, screenAudio, watching: true, candidates: [] };
+  watch.onclick = () => {
+    peer.watching = !peer.watching;
+    updateScreen(peer, id);
+  };
   peers.set(id, peer);
   stream.getTracks().forEach((track) => pc.addTrack(track, stream));
   if (me < id) {
     peer.sender = pc.addTransceiver("video", { direction: "sendrecv" }).sender;
+    peer.screenSender = pc.addTransceiver("audio", { direction: "sendrecv" }).sender;
     if (display) await peer.sender.replaceTrack(display);
+    if (displayAudio) await peer.screenSender.replaceTrack(displayAudio);
   }
   pc.onicecandidate = (e) => {
     if (e.candidate)
@@ -359,8 +707,14 @@ async function makePeer(id) {
   };
   pc.ontrack = (e) => {
     if (e.track.kind === "video") {
-      video.srcObject = new MediaStream([e.track]);
-      video.hidden = !state.users.find((u) => u.id === id)?.sharing;
+      peer.videoStream = new MediaStream([e.track]);
+      updateScreen(peer, id);
+      return;
+    }
+    const audios = pc.getTransceivers().filter((t) => t.receiver.track.kind === "audio");
+    if (e.transceiver === audios[1]) {
+      peer.screenStream = new MediaStream([e.track]);
+      updateScreen(peer, id);
       return;
     }
     audio.srcObject = new MediaStream([e.track]);
@@ -414,7 +768,11 @@ socket.on("signal", async ({ from, data }) => {
           .find((t) => t.receiver.track.kind === "video");
         video.direction = "sendrecv";
         peer.sender = video.sender;
+        const screenAudio = pc.getTransceivers().filter((t) => t.receiver.track.kind === "audio")[1];
+        screenAudio.direction = "sendrecv";
+        peer.screenSender = screenAudio.sender;
         if (display) await peer.sender.replaceTrack(display);
+        if (displayAudio) await peer.screenSender.replaceTrack(displayAudio);
       }
       for (const c of peer.candidates.splice(0)) await pc.addIceCandidate(c);
       if (data.description.type === "offer") {
@@ -436,51 +794,88 @@ socket.on("signal", async ({ from, data }) => {
 document.addEventListener("click", () =>
   peers.forEach((p) => {
     if (p.audio.paused && p.audio.srcObject) p.audio.play().catch(() => {});
+    if (p.watching && p.screenAudio.paused && p.screenAudio.srcObject) p.screenAudio.play().catch(() => {});
   }),
 );
-$("invite").onclick = async () => {
+$("invite").onclick = async (event) => {
+  event.preventDefault();
   try {
-    await navigator.clipboard.writeText(location.href);
+    await navigator.clipboard.writeText($("invite").href);
     toast("Davet bağlantısı kopyalandı.");
   } catch {
-    toast("Adres çubuğundaki bağlantıyı arkadaşlarına gönderebilirsin.");
+    toast("Davet bağlantısını sağ tıklayıp kopyalayabilirsin.");
   }
 };
 window.addEventListener("beforeunload", () => stopVoice(false));
 
-let display;
+let display, displayAudio, nativeDisplayAudio, displayRequest;
 function endShare() {
+  displayRequest?.abort();
+  displayRequest = null;
+  nativeDisplayAudio?.stop();
+  nativeDisplayAudio = null;
   if (!display) return;
   display.stop();
+  displayAudio?.stop();
   display = null;
+  displayAudio = null;
   peers.forEach((p) => p.sender?.replaceTrack(null).catch(() => {}));
+  peers.forEach((p) => p.screenSender?.replaceTrack(null).catch(() => {}));
+  $("share-audio").disabled = false;
   if (socket.connected) socket.emit("sharing", false);
   $("share").textContent = "Ekran paylaş";
   $("voice-status").textContent = "";
 }
-$("share").onclick = async () => {
+async function shareScreen(preferTab = false) {
   if (display) return endShare();
   const height = Number($("quality").value);
   const version = generation;
+  const withAudio = $("share-audio").checked;
+  const useNativeAudio = withAudio && !preferTab && !!window.sesliDesktopAudio && !!window.chrome?.webview;
+  const request = new AbortController();
+  displayRequest = request;
   $("share").disabled = true;
+  $("share-recovery").hidden = true;
+  let capturing = true;
   try {
+    if (!navigator.mediaDevices?.getDisplayMedia)
+      throw Error("Bu uygulama içi tarayıcı ekran paylaşımını desteklemiyor. Bağlantıyı masaüstü Chrome veya Edge'de aç.");
     const media = await navigator.mediaDevices.getDisplayMedia({
       video: {
+        ...(preferTab ? { displaySurface: "browser" } : {}),
         height: { ideal: height, max: height },
         width: { ideal: (height * 16) / 9, max: (height * 16) / 9 },
         frameRate: { ideal: 60, max: 60 },
       },
-      audio: false,
+      audio: withAudio && !useNativeAudio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : false,
+      systemAudio: withAudio && !preferTab && !useNativeAudio ? "include" : "exclude",
+      selfBrowserSurface: "exclude",
     });
     const track = media.getVideoTracks()[0];
     if (version !== generation || !stream) {
-      track.stop();
+      media.getTracks().forEach((t) => t.stop());
       return;
     }
     display = track;
+    capturing = false;
+    if (useNativeAudio) {
+      const captured = await startSystemAudio(request.signal);
+      if (version !== generation || display !== track) { captured.stop(); return; }
+      nativeDisplayAudio = captured;
+      displayAudio = captured.stream.getAudioTracks()[0];
+      captured.onerror = (error) => { if (nativeDisplayAudio === captured) { endShare(); toast(error.message); } };
+    } else displayAudio = withAudio ? media.getAudioTracks()[0] : null;
+    media.getAudioTracks().filter((t) => t !== displayAudio).forEach((t) => t.stop());
+    $("share-audio").disabled = true;
     track.onended = endShare;
     await Promise.all(
-      [...peers.values()].map((p) => p.sender?.replaceTrack(track)),
+      [...peers.entries()].map(async ([id, p]) => {
+        try {
+          await Promise.all([p.sender?.replaceTrack(track), p.screenSender?.replaceTrack(displayAudio || null)]);
+        } catch (error) {
+          if (p.pc.signalingState !== "closed" && peers.get(id) === p) throw error;
+        }
+      }),
     );
     if (display !== track) return;
     socket.emit("sharing", true);
@@ -493,21 +888,47 @@ $("share").onclick = async () => {
       settings.height +
       " · " +
       Math.round(settings.frameRate || 0) +
-      " FPS";
-  } catch {
+      " FPS · " + (displayAudio ? "Sesli yayın" : "Sessiz yayın");
+    if (withAudio && !displayAudio) toast("Tarayıcı ses vermedi. Ses paylaşımını açarak yeniden dene; yayın şu an sessiz.");
+  } catch (error) {
+    if (version !== generation) return;
     endShare();
-    toast("Paylaşım iptal edildi veya cihaz desteklemiyor.");
+    const audioFailed = capturing && error.name === "NotReadableError" && /audio source/i.test(error.message);
+    $("share-recovery").hidden = !audioFailed;
+    const reason = audioFailed ? "Windows sistem sesini başlatamadı. Sekme sesiyle veya sessiz tekrar deneyebilirsin." : capturing ? ({
+      NotAllowedError: "Ekran paylaşımına izin verilmedi veya seçim iptal edildi.",
+      NotReadableError: "İşletim sistemi ekranı yakalayamadı. Ekran kayıt iznini kontrol et.",
+      InvalidStateError: "Uygulama penceresini öne getirip Ekran paylaş düğmesine tekrar tıkla.",
+      NotFoundError: "Paylaşılacak ekran veya pencere bulunamadı.",
+      NotSupportedError: "Bu tarayıcı ekran paylaşımını desteklemiyor. Masaüstü Chrome veya Edge kullan.",
+    }[error.name] || "Ekran yakalanamadı: " + error.message) :
+      "Ekran yakalandı fakat aktarım kurulamadı: " + error.message;
+    $("voice-status").textContent = reason;
+    toast(reason);
   } finally {
     $("share").disabled = false;
   }
+}
+$("share").onclick = () => shareScreen();
+$("retry-share-tab").onclick = () => {
+  $("share-audio").checked = true;
+  saveSettings();
+  shareScreen(true);
+};
+$("retry-share-silent").onclick = () => {
+  $("share-audio").checked = false;
+  saveSettings();
+  shareScreen();
 };
 $("noise").onchange = async () => {
+  const current = microphone;
+  if (!current) return saveSettings();
   try {
-    await stream?.getAudioTracks()[0].applyConstraints({
-      noiseSuppression: $("noise").checked,
-      echoCancellation: true,
-    });
+    await current.setNoiseSuppression($("noise").checked);
+    if (current === microphone) noiseStatus();
+    await saveSettings();
   } catch {
+    if (current === microphone) $("noise").checked = !$("noise").checked;
     toast("Ses ayarı uygulanamadı.");
   }
 };
