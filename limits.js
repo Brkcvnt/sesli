@@ -1,6 +1,30 @@
+const events = new Set([
+  "register",
+  "join",
+  "message",
+  "friend",
+  "directMessage",
+  "inviteFriend",
+  "joinInvite",
+  "answerInvite",
+  "manageServer",
+  "leaveServer",
+  "manage",
+  "selectServer",
+  "settings",
+  "profile",
+  "serverRole",
+  "editMessage",
+  "reactMessage",
+  "voice",
+  "sharing",
+  "muted",
+  "signal",
+]);
 export function eventBudget(now = Date.now) {
   const buckets = new Map();
   return (event) => {
+    if (!events.has(event)) event = "unknown";
     const [capacity, period] =
       event === "signal"
         ? [160, 1000]
@@ -24,19 +48,27 @@ export function eventBudget(now = Date.now) {
 const pendingEvents = new WeakMap();
 export function on(socket, event, handler) {
   socket.on(event, (...args) => {
-    const task = (pendingEvents.get(socket) || Promise.resolve())
+    let pending = pendingEvents.get(socket);
+    if (!pending) {
+      pending = { task: Promise.resolve(), count: 0 };
+      pendingEvents.set(socket, pending);
+    }
+    const fail = () => {
+      const ack = args.at(-1);
+      if (typeof ack === "function")
+        ack(
+          event === "manage"
+            ? "İşlem kaydedilemedi."
+            : { error: "İşlem kaydedilemedi; tekrar dene." },
+        );
+    };
+    if (pending.count >= 64) return fail();
+    pending.count++;
+    pending.task = pending.task
       .then(() => {
         if (socket.connected || event === "disconnect") return handler(...args);
       })
-      .catch(() => {
-        const ack = args.at(-1);
-        if (typeof ack === "function")
-          ack(
-            event === "manage"
-              ? "İşlem kaydedilemedi."
-              : { error: "İşlem kaydedilemedi; tekrar dene." },
-          );
-      });
-    pendingEvents.set(socket, task);
+      .catch(fail)
+      .finally(() => pending.count--);
   });
 }

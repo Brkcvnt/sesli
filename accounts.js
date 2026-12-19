@@ -75,6 +75,7 @@ export async function accounts(app, io, file) {
     sessions.set(key, session);
   };
   async function revoke(key) {
+    if (!sessions.has(key)) return;
     sessions.delete(key);
     await db.prepare("DELETE FROM sessions WHERE key=?").run(key);
     io.in("session:" + key).disconnectSockets(true);

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { createApp } from "../server.js";
 import { openDatabase, secretVault } from "../storage.js";
-import { eventBudget } from "../limits.js";
+import { eventBudget, on } from "../limits.js";
 
 test("SQLite bağlantısı, statement önbelleği ve şifreli anahtarın yeniden açılması", async () => {
   const directory = mkdtempSync(join(tmpdir(), "sesli-storage-"));
@@ -37,6 +37,8 @@ test("olay bütçesi sınırlıdır ve bekleyince yenilenir", () => {
   for (let i = 0; i < 10; i++) assert.equal(allow("manageServer"), true);
   assert.equal(allow("manageServer"), false);
   assert.equal(allow("signal"), true);
+  for (let i = 0; i < 40; i++) assert.equal(allow("unknown-" + i), true);
+  assert.equal(allow("another-unknown-event"), false);
   time += 6000;
   assert.equal(allow("manageServer"), true);
 });
@@ -46,8 +48,12 @@ test("işlem geri alındığında eşzamanlı başka yazı korunur", async () =>
   try {
     await db.exec("CREATE TABLE fixture(value TEXT)");
     let started, release;
-    const ready = new Promise((resolve) => { started = resolve; });
-    const gate = new Promise((resolve) => { release = resolve; });
+    const ready = new Promise((resolve) => {
+      started = resolve;
+    });
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
     const transaction = db.transaction(async () => {
       await db.prepare("INSERT INTO fixture VALUES(?)").run("rollback");
       started();
@@ -60,8 +66,51 @@ test("işlem geri alındığında eşzamanlı başka yazı korunur", async () =>
     release();
     await checked;
     await other;
-    assert.deepEqual((await db.prepare("SELECT * FROM fixture").all()).map((row) => row.value), ["preserved"]);
-  } finally { await db.close(); }
+    assert.deepEqual(
+      (await db.prepare("SELECT * FROM fixture").all()).map((row) => row.value),
+      ["preserved"],
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test("socket kuyruğu sınırlıdır ve işleyici hatasını kullanıcıya iletir", async () => {
+  const handlers = new Map();
+  const socket = {
+    connected: true,
+    on(event, handler) {
+      handlers.set(event, handler);
+    },
+  };
+  let release,
+    finish,
+    handled = 0;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const done = new Promise((resolve) => {
+    finish = resolve;
+  });
+  on(socket, "work", async () => {
+    await gate;
+    if (++handled === 64) finish();
+  });
+  const errors = [];
+  for (let i = 0; i < 65; i++)
+    handlers.get("work")((value) => errors.push(value));
+  assert.equal(errors.length, 1);
+  assert.ok(errors[0].error);
+  release();
+  await done;
+  assert.equal(handled, 64);
+  on(socket, "fail", () => {
+    throw Error("controlled failure");
+  });
+  const response = await new Promise((resolve) =>
+    handlers.get("fail")(resolve),
+  );
+  assert.ok(response.error);
 });
 
 test("oturum restartta korunur; kullanıcı adları ve hesap silme tutarlıdır", async (t) => {

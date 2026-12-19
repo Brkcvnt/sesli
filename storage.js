@@ -1,11 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import {
-  randomBytes,
-  createCipheriv,
-  createDecipheriv,
-} from "node:crypto";
+import { randomBytes, createCipheriv, createDecipheriv } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import pg from "pg";
 
@@ -165,7 +161,11 @@ export async function openPostgres(url) {
   };
   const run = (client, sql, values) => {
     if (!queryNames.has(sql)) queryNames.set(sql, "sesli_" + queryNames.size);
-    return client.query(values.length ? { name: queryNames.get(sql), text: parameters(sql), values } : { text: parameters(sql), values });
+    return client.query(
+      values.length
+        ? { name: queryNames.get(sql), text: parameters(sql), values }
+        : { text: parameters(sql), values },
+    );
   };
   const query = async (sql, values) => {
     const client = await acquire();

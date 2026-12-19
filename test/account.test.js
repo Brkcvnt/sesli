@@ -37,7 +37,30 @@ test("2FA, çıkış ve hesap silme", async (t) => {
   await call("login", "", 400);
   const original = Date.now();
   t.mock.method(Date, "now", () => original + 60000);
-  await call("login", otp.generate());
+  const logins = await Promise.all(
+    [1, 2].map(() =>
+      fetch(`http://127.0.0.1:${server.address().port}/api/account/login`, {
+        method: "POST",
+        headers: {
+          Origin: `http://127.0.0.1:${server.address().port}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: "Deneme",
+          password: "123456",
+          code: otp.generate(),
+        }),
+      }),
+    ),
+  );
+  assert.deepEqual(
+    logins.map((response) => response.status).sort(),
+    [200, 400],
+  );
+  cookie = logins
+    .find((response) => response.status === 200)
+    .headers.get("set-cookie")
+    .split(";")[0];
   Date.now.mock.mockImplementation(() => original + 120000);
   await call("delete", otp.generate());
   assert.deepEqual(await call("me"), {});
