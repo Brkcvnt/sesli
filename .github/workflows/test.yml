@@ -46,7 +46,7 @@ jobs:
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [test, windows, linux]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
@@ -57,7 +57,8 @@ jobs:
           merge-multiple: true
       - name: Verify signed Android package
         run: |
-          signer=$(rg --files "$ANDROID_HOME/build-tools" -g apksigner | sort -V | tail -n1)
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)
+          test -n "$signer"
           "$signer" verify --verbose packages/Sesli-Android.apk
           cp packages/Sesli-Android.apk release/
       - name: Publish versioned release
@@ -71,3 +72,4 @@ jobs:
           fi
           (cd release && sha256sum * > SHA256SUMS.txt)
           gh release create "$tag" release/* --target "$GITHUB_SHA" --title "Sesli $tag" --notes-file RELEASE_NOTES.md --latest
+
