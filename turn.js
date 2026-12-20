@@ -25,6 +25,7 @@ export function iceProvider(env = process.env, request = fetch) {
     throw Error("ICE_SERVERS geçerli bir ICE sunucu listesi olmalı.");
   const host = env.METERED_TURN_HOST;
   const secret = env.METERED_TURN_API_KEY;
+  const turnix = env.TURNIX_API_TOKEN;
   if (
     !!host !== !!secret ||
     (host &&
@@ -35,20 +36,32 @@ export function iceProvider(env = process.env, request = fetch) {
     );
   const cache = new Map();
   return async (name) => {
-    if (!host) return fixed;
+    if (!host && !turnix) return fixed;
     const existing = cache.get(name);
     if (existing?.until > Date.now()) return existing.promise;
     if (cache.size >= 500) cache.delete(cache.keys().next().value);
     const entry = { until: Date.now() + 5 * 60000 };
     entry.promise = (async () => {
       const response = await request(
-        `https://${host}/api/v1/turn/credentials?apiKey=${encodeURIComponent(secret)}`,
+        turnix ? "https://turnix.io/api/v1/credentials/ice" : `https://${host}/api/v1/turn/credentials?apiKey=${encodeURIComponent(secret)}`,
         {
           signal: AbortSignal.timeout(8000),
+          ...(turnix ? {
+            method: "POST",
+            headers: { Authorization: `Bearer ${turnix}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ ttl: 3600 }),
+          } : {}),
         },
       );
       if (!response.ok) throw Error("TURN kimlik bilgileri alınamadı.");
-      const result = await response.json();
+      const payload = await response.json();
+      const result = turnix ? payload.iceServers : payload;
+      if (turnix) {
+        const expires = Date.parse(payload.expiresAt) - 60000;
+        if (!Number.isFinite(expires) || expires <= Date.now())
+          throw Error("TURN kimlik bilgilerinin süresi geçersiz.");
+        entry.until = Math.min(entry.until, expires);
+      }
       if (
         !validServers(result) ||
         !result.some((server) =>

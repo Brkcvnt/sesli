@@ -6,7 +6,7 @@
 - Windows sistem sesi için salt okunur paylaşılan bellek, sınırlı ses kuyruğu ve x64/ARM64 paketleri.
 - Android Gradle/SDK 35 derlemesi, döndürmede oturum koruma, dosya seçimi ve bağlantı hatası ekranı.
 - Ses kanalı giriş/çıkış sesi, yayın ses sürgüsü, kalite/FPS seçimi ve bağlantı istatistikleri.
-- Kart istemeyen Metered/Open Relay ücretsiz TURN planı için sunucu tarafı entegrasyonu. Sağlayıcının 20 GB/ay ücretsiz kotası geçerlidir.
+- Kart istemeyen Metered/Open Relay TURN entegrasyonu. Güncel kayıt paneli 500 MB ücretsiz kota sunuyor; Open Relay sayfasındaki 20 GB hesapta doğrulanmadı.
 
 ## İndirmeler
 
