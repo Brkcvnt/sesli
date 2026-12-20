@@ -94,7 +94,7 @@ let config;
 let configUntil = 0;
 function getConfig() {
   if (!config || Date.now() >= configUntil) {
-    configUntil = Date.now() + 4 * 60 * 60000;
+    configUntil = Date.now() + 4 * 60000;
     config = fetch("/api/config").then(async (response) => {
       const value = await response.json();
       if (!response.ok) throw Error(value.error || "Bağlantı ayarları alınamadı.");

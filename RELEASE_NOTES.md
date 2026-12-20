@@ -1,4 +1,6 @@
-# Sesli v0.3.1
+# Sesli v0.3.2
+
+- Tarayıcı bağlantı ayarlarının önbelleği dört dakikaya indirildi; bir saatlik TURN kimlikleri uzun açık kalan uygulamada yeni bağlantılarda yenilenir.
 
 - Turnix ile aylık 10 GB ücretsiz TURN bağlantısı. Anahtar yalnızca Render'da tutulur; bir saatlik bağlantı kimlikleri sunucudan alınır. Canlıda iki uç arasında relay-only veri aktarımı doğrulandı.
 - Android görüşmeleri için mikrofon foreground hizmeti, görüşme bildirimi ve işlemci uyanıklığı. Kanaldan ayrılınca veya sayfa kapanınca hizmet durdurulur; bildirim mevcut görüşme ekranına döner.
