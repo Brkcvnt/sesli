@@ -4,6 +4,7 @@ import { authenticate } from "./account.js";
 import { createMicrophone } from "./audio.js";
 import { startSystemAudio } from "./native-audio.js";
 import { voiceCue } from "./voice-cue.js";
+import { androidVoice } from "./android.js";
 const username = await authenticate();
 const $ = (id) => document.getElementById(id);
 const socket = io({ autoConnect: false, transports: ["websocket"] });
@@ -111,6 +112,7 @@ const toast = (text) => {
   toast.timer = setTimeout(() => ($("toast").style.display = "none"), 3500);
 };
 const initials = (name) => name.slice(0, 2).toLocaleUpperCase("tr");
+window.addEventListener("sesli-native-error", (event) => toast(event.detail));
 function node(tag, cls, text) {
   const el = document.createElement(tag);
   if (cls) el.className = cls;
@@ -767,6 +769,7 @@ function closePeer(id) {
   }
 }
 function stopVoice(notify = true) {
+  androidVoice(false);
   if (stream && notify) voiceCue(false);
   endShare();
   microphoneRequest?.abort();
@@ -824,6 +827,7 @@ async function joinVoice() {
     if (version !== generation) return;
     if (result.error) throw new Error(result.error);
     voiceControls(true);
+    androidVoice(true);
     voiceCue(true);
     $("voice-status").textContent =
       "Sese katıldın · Kulaklık kullanmanı öneririz.";

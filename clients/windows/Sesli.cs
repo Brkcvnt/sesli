@@ -13,7 +13,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
 using NAudio.Wave;
 using NAudio.CoreAudioApi;
-[assembly: AssemblyVersion("0.3.0.0")]
+[assembly: AssemblyVersion("0.3.1.0")]
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("windows10.0.20348")]
 
 class Sesli : Form {
@@ -32,6 +32,35 @@ class Sesli : Form {
     [STAThread] static void Main(string[] args) {
         if (args.Length == 1 && args[0] == "--version") { AttachConsole(unchecked((uint)-1)); Console.WriteLine(Assembly.GetExecutingAssembly().GetName().Version); return; }
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348)) { MessageBox.Show("Windows 11 veya Windows build 20348 ve sonrası gerekli.", "Sesli"); return; }
+        if (args.Length == 1 && args[0] == "--media-self-test") {
+            AttachConsole(unchecked((uint)-1));
+            try {
+                int inputBytes = 0, systemBytes = 0;
+                float systemPeak = 0;
+                using (var microphone = Task.Run(() => new WasapiRecorderBuilder().WithDefaultDeviceStreamRouting().BuildAsync()).GetAwaiter().GetResult()) {
+                    using (var stopped = new ManualResetEventSlim()) {
+                        microphone.DataAvailable += (data, flags, position, qpc) => Interlocked.Add(ref inputBytes, data.Length);
+                        microphone.RecordingStopped += (s, e) => stopped.Set();
+                        microphone.StartRecording(); Thread.Sleep(1000); microphone.StopRecording();
+                        if (!stopped.Wait(3000) || inputBytes == 0) throw new Exception("Mikrofon verisi alınamadı.");
+                    }
+                }
+                using (var source = Task.Run(() => AudioBuilder().BuildAsync()).GetAwaiter().GetResult()) {
+                    using (var stopped = new ManualResetEventSlim()) {
+                        source.DataAvailable += (data, flags, position, qpc) => {
+                            Interlocked.Add(ref systemBytes, data.Length);
+                            foreach (float sample in MemoryMarshal.Cast<byte, float>(data)) systemPeak = Math.Max(systemPeak, Math.Abs(sample));
+                        };
+                        source.RecordingStopped += (s, e) => stopped.Set();
+                        source.StartRecording(); Thread.Sleep(3000); source.StopRecording();
+                        if (!stopped.Wait(3000) || systemBytes == 0 || systemPeak < 0.000001f)
+                            throw new Exception("Sistem sesi sinyali alınamadı; kontrol sırasında başka uygulamada ses çalmalı.");
+                    }
+                }
+                Console.WriteLine("Mikrofon ve sistem sesi yakalandı: " + inputBytes + ", " + systemBytes + " bayt. Sistem sesi tepe değeri: " + systemPeak + ". Ses saklanmadı.");
+            } catch (Exception error) { Console.WriteLine(error.Message); Environment.ExitCode = 1; }
+            return;
+        }
         if (args.Length == 1 && args[0] == "--self-test") {
             try {
                 using (var source = Task.Run(() => AudioBuilder().BuildAsync()).GetAwaiter().GetResult()) {

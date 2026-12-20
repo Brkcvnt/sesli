@@ -6,6 +6,10 @@ import android.net.Uri;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.media.AudioManager;
+import android.media.AudioDeviceInfo;
+import android.app.AlertDialog;
+import android.app.DownloadManager;
+import android.os.Environment;
 import android.content.Intent;
 import android.view.WindowInsets;
 import android.os.Build;
@@ -20,6 +24,8 @@ public class Main extends Activity {
     WebView web;
     AudioManager audio;
     int previousAudioMode;
+    boolean voice, visible;
+    WebMessagePort nativePort;
     ValueCallback<Uri[]> fileCallback;
     ProgressBar progress;
     TextView errorView;
@@ -27,7 +33,6 @@ public class Main extends Activity {
         super.onCreate(state);
         audio=(AudioManager)getSystemService(AUDIO_SERVICE);
         previousAudioMode=audio.getMode();
-        audio.setMode(AudioManager.MODE_IN_COMMUNICATION);
         web=new WebView(this);
         LinearLayout layout=new LinearLayout(this); layout.setOrientation(LinearLayout.VERTICAL);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
@@ -47,6 +52,27 @@ public class Main extends Activity {
             return insets;
         });
         web.setWebViewClient(new WebViewClient(){
+            public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){
+                setVoice(false);
+                if(nativePort!=null){nativePort.close();nativePort=null;}
+            }
+            public void onPageFinished(WebView view,String url){
+                if(!isTrusted(url) || nativePort!=null)return;
+                WebMessagePort[] ports=web.createWebMessageChannel(); nativePort=ports[0];
+                nativePort.setWebMessageCallback(new WebMessagePort.WebMessageCallback(){
+                    public void onMessage(WebMessagePort port,WebMessage message){
+                        if(port!=nativePort || !isTrusted(web.getUrl()))return;
+                        String command=message.getData();
+                        if("voice-off".equals(command))setVoice(false);
+                        else if("voice-on".equals(command))setVoice(true);
+                        else if("audio-route".equals(command) && visible)chooseRoute();
+                    }
+                });
+                web.postWebMessage(new WebMessage("sesli-android",new WebMessagePort[]{ports[1]}),Uri.parse(origin));
+            }
+            public void onReceivedHttpError(WebView view,WebResourceRequest request,WebResourceResponse response){
+                if(request.isForMainFrame()){progress.setVisibility(View.GONE);errorView.setVisibility(View.VISIBLE);}
+            }
             public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error){
                 if(request.isForMainFrame()){progress.setVisibility(View.GONE);errorView.setVisibility(View.VISIBLE);}
             }
@@ -62,6 +88,18 @@ public class Main extends Activity {
                 }
                 return true;
             }
+        });
+        web.setDownloadListener((url,agent,disposition,type,length)->{
+            if(!isTrusted(url))return;
+            try {
+                String name=URLUtil.guessFileName(url,disposition,type).replaceAll("[^\\p{L}\\p{N}._ -]","_");
+                DownloadManager.Request request=new DownloadManager.Request(Uri.parse(url));
+                String cookie=CookieManager.getInstance().getCookie(origin);
+                if(cookie!=null)request.addRequestHeader("Cookie",cookie);
+                request.setMimeType(type).setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalFilesDir(this,Environment.DIRECTORY_DOWNLOADS,name);
+                ((DownloadManager)getSystemService(DOWNLOAD_SERVICE)).enqueue(request);
+            } catch(RuntimeException error){android.widget.Toast.makeText(this,"Dosya indirilemedi.",android.widget.Toast.LENGTH_LONG).show();}
         });
         web.setWebChromeClient(new WebChromeClient(){
             public void onProgressChanged(WebView view,int value){progress.setProgress(value);progress.setVisibility(value==100?View.GONE:View.VISIBLE);}
@@ -91,9 +129,67 @@ public class Main extends Activity {
             fileCallback.onReceiveValue(uri!=null && "content".equals(uri.getScheme())?new Uri[]{uri}:null);fileCallback=null;
         }
     }
-    protected void onPause(){ super.onPause(); CookieManager.getInstance().flush(); }
-    protected void onResume(){ super.onResume(); if(web!=null)web.onResume(); }
+    boolean isTrusted(String url){
+        if(url==null)return false;
+        Uri uri=Uri.parse(url);return origin.equals(uri.getScheme()+"://"+uri.getAuthority());
+    }
+    void nativeError(String message){
+        if(nativePort!=null)nativePort.postMessage(new WebMessage(message));
+    }
+    void setVoice(boolean on){
+        if(on==voice)return;
+        if(on && (!visible || checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)){
+            nativeError("Arka plan görüşmesi başlatılamadı. Uygulamayı öne getirip tekrar katıl.");return;
+        }
+        try {
+            if(on){
+                audio.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                startForegroundService(new Intent(this,CallService.class));
+                voice=true;
+                if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},4);
+            } else {
+                stopService(new Intent(this,CallService.class));voice=false;
+                if(Build.VERSION.SDK_INT>=31)audio.clearCommunicationDevice();
+                else {audio.stopBluetoothSco();audio.setSpeakerphoneOn(false);}
+                audio.setMode(previousAudioMode);
+            }
+        } catch(RuntimeException error){nativeError("Android görüşme hizmeti başlatılamadı. Uygulama açıkken görüşmeye devam edebilirsin.");}
+    }
+    void chooseRoute(){
+        if(!voice){nativeError("Ses çıkışı için önce ses kanalına katıl.");return;}
+        if(Build.VERSION.SDK_INT>=31){
+            if(checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED){
+                requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT},3);return;
+            }
+            java.util.List<AudioDeviceInfo> devices=audio.getAvailableCommunicationDevices();
+            String[] labels=new String[devices.size()+1];labels[0]="Otomatik";
+            for(int i=0;i<devices.size();i++)labels[i+1]=routeLabel(devices.get(i));
+            new AlertDialog.Builder(this).setTitle("Ses çıkışı").setItems(labels,(dialog,index)->{
+                if(index==0)audio.clearCommunicationDevice();
+                else if(!audio.setCommunicationDevice(devices.get(index-1)))nativeError("Ses aygıtı seçilemedi.");
+            }).show();
+        } else {
+            new AlertDialog.Builder(this).setTitle("Ses çıkışı").setItems(new String[]{"Otomatik / kulaklık","Hoparlör","Bluetooth"},(dialog,index)->{
+                audio.stopBluetoothSco();audio.setSpeakerphoneOn(index==1);
+                if(index==2)audio.startBluetoothSco();
+            }).show();
+        }
+    }
+    String routeLabel(AudioDeviceInfo device){
+        switch(device.getType()){
+            case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER:return "Hoparlör";
+            case AudioDeviceInfo.TYPE_BUILTIN_EARPIECE:return "Ahize";
+            case AudioDeviceInfo.TYPE_WIRED_HEADSET:case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:return "Kablolu kulaklık";
+            case AudioDeviceInfo.TYPE_BLUETOOTH_SCO:case AudioDeviceInfo.TYPE_BLE_HEADSET:return "Bluetooth · "+device.getProductName();
+            default:return device.getProductName().toString();
+        }
+    }
+    protected void onPause(){visible=false;super.onPause();CookieManager.getInstance().flush();if(web!=null && !voice)web.onPause();}
+    protected void onResume(){super.onResume();visible=true;if(web!=null)web.onResume();}
     protected void onDestroy(){
+        setVoice(false);
+        if(nativePort!=null){nativePort.close();nativePort=null;}
         if(fileCallback!=null){fileCallback.onReceiveValue(null);fileCallback=null;}
         if(pending!=null){pending.deny();pending=null;}
         if(web!=null){web.stopLoading();web.setWebChromeClient(null);web.setWebViewClient(null);web.destroy();web=null;}
@@ -108,5 +204,6 @@ public class Main extends Activity {
             else pending.deny();
             pending=null;
         }
+        if(id==3 && results.length>0 && results[0]==PackageManager.PERMISSION_GRANTED)chooseRoute();
     }
 }

@@ -1,27 +1,26 @@
-# Sesli v0.3.0
+# Sesli v0.3.1
 
-- Supabase/PostgreSQL ile kalıcı hesaplar, oturumlar, sunucular ve mesaj geçmişi. Hesaba özel ayarlar ve sunucu üyelikleri korunur.
-- 6–128 karakter yeni parola, büyük/küçük harf çakışması önleme, atomik 2FA kod tüketimi ve şifrelenmiş 2FA anahtarları.
-- Arkadaşlık, davet, engelleme, özel mesaj, avatar/durum, mesaj düzenleme/silme, tepkiler, dosya ve moderatör rolleri.
-- Windows sistem sesi için salt okunur paylaşılan bellek, sınırlı ses kuyruğu ve x64/ARM64 paketleri.
-- Android Gradle/SDK 35 derlemesi, döndürmede oturum koruma, dosya seçimi ve bağlantı hatası ekranı.
-- Ses kanalı giriş/çıkış sesi, yayın ses sürgüsü, kalite/FPS seçimi ve bağlantı istatistikleri.
-- Kart istemeyen Metered/Open Relay TURN entegrasyonu. Güncel kayıt paneli 500 MB ücretsiz kota sunuyor; Open Relay sayfasındaki 20 GB hesapta doğrulanmadı.
+- Turnix ile aylık 10 GB ücretsiz TURN bağlantısı. Anahtar yalnızca Render'da tutulur; bir saatlik bağlantı kimlikleri sunucudan alınır. Canlıda iki uç arasında relay-only veri aktarımı doğrulandı.
+- Android görüşmeleri için mikrofon foreground hizmeti, görüşme bildirimi ve işlemci uyanıklığı. Kanaldan ayrılınca veya sayfa kapanınca hizmet durdurulur; bildirim mevcut görüşme ekranına döner.
+- Android 12+ için Bluetooth, hoparlör, ahize ve kulaklık çıkışı seçimi; önceki Android sürümlerinde temel çıkış seçimi. Aygıt izni yalnızca kullanıcı ses çıkışını seçtiğinde istenir.
+- Android'de güvenilir kaynaktan dosya indirme ve HTTP hata ekranı. Native iletişim yalnızca ana belgeye verilen MessagePort ile sağlanır.
+- Windows için gerçek mikrofon/sistem sesi öz denetimi (`Sesli.exe --media-self-test`). Kontrol ses saklamaz; sistem sesi testi sırasında başka uygulamada ses çalmalıdır.
+- Windows x64/ARM64, Debian/Ubuntu ve aynı kalıcı anahtarla imzalı Android APK güncellendi. İndirme sayfasına ARM64 bağlantısı eklendi.
 
 ## İndirmeler
 
 - `Sesli-Kurulum.exe`: Windows x64.
 - `Sesli-Kurulum-ARM64.exe`: Windows ARM64.
 - `Sesli-Linux.deb`: Debian/Ubuntu; Chromium/Chrome/Edge uygulama penceresi.
-- `Sesli-Android.apk`: Android 8+; önceki v0.2 kalıcı anahtarıyla imzalı güncelleme.
+- `Sesli-Android.apk`: Android 8+; v0.2 ve v0.3 ile aynı kalıcı imza anahtarı.
 - `SHA256SUMS.txt`: indirmeleri doğrulamak için SHA256 özetleri.
 
 Windows 11 / build 20348+ ve Edge WebView2 Runtime gerekir. Kurulum Authenticode imzalı değildir; SmartScreen uyarısı görülebilir.
 
-## Doğrulama ve sınırlar
+## Doğrulama ve kalan sınırlar
 
-14 test ve 9 tarayıcı testi geçti; PostgreSQL kalıcılığı, erişim sınırları, aynı 2FA kodunun eşzamanlı kullanımı ve iki sistem sesi aktarım yolu kontrol edildi. Windows x64/ARM64 ve imzalı Android paketleri derlendi.
+10 tarayıcı testi geçti: RNNoise filtreleme, sesli/sessiz ekran aktarımı, yayın sesi enerjisi, izlemeyi bırakma, Windows paylaşılan tamponu ve Android iletişim köprüsü doğrulandı. Windows x64 donanım testinde mikrofon paketleri ve sistem sesi sinyali alındı; ses kaydedilmedi. Android release derlemesi ve APK imzası doğrulandı. GitHub Actions PostgreSQL testlerini ve tüm platform derlemelerini ayrıca çalıştırır.
 
-Android WebView ekran/sistem sesi göndermez; sesli sohbet ve yayın izleme desteklenir. Android arka plan görüşmesi ve Bluetooth yönlendirmesi henüz tamamlanmadı. iOS paketi yoktur. Onaylı Drive amblemi erişim beklediğinden mevcut ikonlar korunmuştur. Gerçek ARM64, Linux ve Android cihazlarında medya doğrulaması yapılmadı.
+Bağlı Android cihazı bulunmadığından Android arka plan görüşmesi ve Bluetooth gerçek cihazda doğrulanmadı. Android WebView ekran/sistem sesi göndermez; bunun için native MediaProjection/WebRTC istemcisi gerekir. iOS paketi yoktur. Onaylı Drive amblemi yeniden giriş beklediğinden mevcut ikonlar korunmuştur. Gerçek Linux ve ARM64 cihazlarında medya testi yapılmadı. Linux istemcisi tarayıcı uygulama penceresidir; ekran/sistem sesi desteği tarayıcı ve masaüstü portalına bağlıdır.
 
-İstemciler `https://sesli-brkcvnt.onrender.com/` adresine bağlanır. Ücretsiz TURN kotasının dolması veya sağlayıcı kesintisi kısıtlı ağlardaki görüşmeleri etkileyebilir.
+İstemciler `https://sesli-brkcvnt.onrender.com/` adresine bağlanır. Ücretsiz TURN kotasının dolması veya sağlayıcı kesintisi kısıtlı ağlardaki görüşmeleri etkileyebilir; ücretli plan açılmadı.
