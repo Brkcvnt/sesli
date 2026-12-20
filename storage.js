@@ -137,9 +137,13 @@ export async function openPostgres(url) {
     );
   };
   try {
-    await pool.query(
-      "CREATE SCHEMA IF NOT EXISTS sesli; REVOKE ALL ON SCHEMA sesli FROM PUBLIC",
+    const schema = await pool.query(
+      "SELECT 1 FROM pg_namespace WHERE nspname='sesli'",
     );
+    if (!schema.rows.length)
+      await pool.query(
+        "CREATE SCHEMA sesli; REVOKE ALL ON SCHEMA sesli FROM PUBLIC",
+      );
   } catch (error) {
     await pool.end();
     throw error;

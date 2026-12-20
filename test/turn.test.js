@@ -6,18 +6,22 @@ test("TURN anahtarı sunucuda kalır; istekler hesap bazında birleştirilir", a
   let calls = 0;
   const ice = [
     {
-      urls: "turns:turn.cloudflare.com:443",
+      urls: "turns:relay.metered.ca:443",
       username: "temporary",
       credential: "temporary-password",
     },
   ];
   const provider = iceProvider(
-    { TURN_KEY_ID: "key-id", TURN_KEY_API_TOKEN: "private-key" },
+    {
+      METERED_TURN_HOST: "sesli.metered.live",
+      METERED_TURN_API_KEY: "private-key",
+    },
     async (url, options) => {
       calls++;
-      assert.equal(options.headers.Authorization, "Bearer private-key");
-      assert.match(url, /credentials\/generate-ice-servers$/);
-      return { ok: true, json: async () => ({ iceServers: ice }) };
+      assert.equal(new URL(url).hostname, "sesli.metered.live");
+      assert.equal(new URL(url).searchParams.get("apiKey"), "private-key");
+      assert.ok(options.signal);
+      return { ok: true, json: async () => ice };
     },
   );
   assert.deepEqual(await Promise.all([provider("Burak"), provider("Burak")]), [
@@ -35,8 +39,30 @@ test("TURN anahtarı sunucuda kalır; istekler hesap bazında birleştirilir", a
   );
   await assert.rejects(
     iceProvider(
-      { TURN_KEY_ID: "key", TURN_KEY_API_TOKEN: "private" },
+      {
+        METERED_TURN_HOST: "sesli.metered.live",
+        METERED_TURN_API_KEY: "private",
+      },
       async () => ({ ok: false }),
+    )("Burak"),
+  );
+  assert.throws(() =>
+    iceProvider({
+      METERED_TURN_HOST: "localhost",
+      METERED_TURN_API_KEY: "private",
+    }),
+  );
+  assert.throws(() => iceProvider({ METERED_TURN_HOST: "sesli.metered.live" }));
+  await assert.rejects(
+    iceProvider(
+      {
+        METERED_TURN_HOST: "sesli.metered.live",
+        METERED_TURN_API_KEY: "private",
+      },
+      async () => ({
+        ok: true,
+        json: async () => [{ urls: "stun:example.com" }],
+      }),
     )("Burak"),
   );
 });

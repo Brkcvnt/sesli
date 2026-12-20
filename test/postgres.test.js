@@ -40,6 +40,7 @@ test(
         },
         body: JSON.stringify(body),
       });
+
     const name = "pg_" + randomBytes(6).toString("hex");
     const response = await call("signup", { name, password: "123456" });
     assert.equal(response.status, 200);
@@ -180,6 +181,88 @@ test(
         0,
       );
     } finally {
+      await db.close();
+    }
+  },
+);
+
+test(
+  "PostgreSQL: uygulama hesabı özel şemada RLS açıkken çalışır",
+  {
+    skip: !process.env.TEST_DATABASE_URL,
+    timeout: 30000,
+  },
+  async () => {
+    process.env.SESLI_MASTER_KEY ||= randomBytes(32).toString("base64");
+    const database = process.env.TEST_DATABASE_URL;
+    const db = await openPostgres(database);
+    const role = "sesli_role_" + randomBytes(5).toString("hex");
+    const owner = (
+      await db.prepare("SELECT current_user AS name").get()
+    ).name.replace(/"/g, '""');
+    const tables = (
+      await db
+        .prepare("SELECT tablename FROM pg_tables WHERE schemaname='sesli'")
+        .all()
+    ).map((row) => row.tablename.replace(/"/g, '""'));
+    assert.equal(tables.length, 15);
+    let app;
+    try {
+      await db.exec(
+        `CREATE ROLE ${role} LOGIN PASSWORD 'test-fixture-only' NOSUPERUSER NOCREATEDB NOCREATEROLE; GRANT USAGE,CREATE ON SCHEMA sesli TO ${role};`,
+      );
+      for (const table of tables)
+        await db.exec(
+          `ALTER TABLE sesli."${table}" ENABLE ROW LEVEL SECURITY; ALTER TABLE sesli."${table}" OWNER TO ${role}`,
+        );
+      const address = new URL(database);
+      address.username = role;
+      address.password = "test-fixture-only";
+      app = await createApp(address.toString());
+      await new Promise((resolve) =>
+        app.server.listen(0, "127.0.0.1", resolve),
+      );
+      const url = `http://127.0.0.1:${app.server.address().port}`;
+      assert.equal(
+        (await (await fetch(url + "/api/health")).json()).storage,
+        "postgresql",
+      );
+      const call = (action, cookie = "") =>
+        fetch(url + "/api/account/" + action, {
+          method: "POST",
+          headers: {
+            Origin: url,
+            Cookie: cookie,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ name: role, password: "123456" }),
+        });
+      const created = await call("signup");
+      assert.equal(created.status, 200);
+      assert.equal(
+        (await call("delete", created.headers.get("set-cookie").split(";")[0]))
+          .status,
+        200,
+      );
+      const limited = await openPostgres(address.toString());
+      try {
+        await assert.rejects(
+          limited.exec("CREATE SCHEMA forbidden_for_app"),
+          /permission denied/,
+        );
+      } finally {
+        await limited.close();
+      }
+    } finally {
+      if (app) {
+        await new Promise((resolve) => app.io.close(resolve));
+        await app.closed;
+      }
+      for (const table of tables)
+        await db.exec(`ALTER TABLE sesli."${table}" OWNER TO "${owner}"`);
+      await db.exec(
+        `REVOKE ALL ON SCHEMA sesli FROM ${role}; DROP ROLE ${role}`,
+      );
       await db.close();
     }
   },

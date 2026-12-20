@@ -3,10 +3,14 @@ export async function startSystemAudio(signal) {
   if (!window.sesliDesktopAudio || !bridge) throw Error("Yerel sistem sesi yalnızca Windows uygulamasında kullanılabilir.");
   const id = crypto.randomUUID();
   const context = new AudioContext({ sampleRate: 48000 });
-  let node, destination, onMessage, onAbort, started = false;
+  let node, destination, onMessage, onSharedBuffer, sharedBuffer, onAbort, started = false, stopped = false;
   function stop() {
+    if (stopped) return;
+    stopped = true;
     signal?.removeEventListener("abort", onAbort);
     if (onMessage) bridge.removeEventListener("message", onMessage);
+    if (onSharedBuffer) bridge.removeEventListener("sharedbufferreceived", onSharedBuffer);
+    if (sharedBuffer) { try { bridge.releaseBuffer(sharedBuffer); } catch {} sharedBuffer = null; }
     try { bridge.postMessage({ type: "stopSystemAudio", id }); } catch { /* Pencere kapanırken köprü de kapanabilir. */ }
     destination?.stream.getTracks().forEach((track) => track.stop());
     node?.disconnect();
@@ -28,12 +32,18 @@ export async function startSystemAudio(signal) {
           if (data.sampleRate !== 48000 || data.channels !== 2) return reject(Error("Sistem sesi biçimi desteklenmiyor."));
           started = true;
           resolve();
-        } else if (data.type === "systemAudioData" && started && typeof data.data === "string" && data.data.length <= 524288) {
+        } else if (data.type === "systemAudioData" && started) {
           try {
-            const bytes = Uint8Array.from(atob(data.data), (c) => c.charCodeAt(0));
-            if (bytes.byteLength % 8) return;
-            const samples = new Float32Array(bytes.buffer);
+            let samples;
+            if (sharedBuffer && Number.isSafeInteger(data.byteLength) && data.byteLength > 0 && data.byteLength <= sharedBuffer.byteLength && data.byteLength % 8 === 0 && Number.isSafeInteger(data.sequence) && data.sequence > 0) {
+              samples = new Float32Array(sharedBuffer, 0, data.byteLength / 4).slice();
+            } else if (typeof data.data === "string" && data.data.length <= 524288) {
+              const bytes = Uint8Array.from(atob(data.data), (c) => c.charCodeAt(0));
+              if (bytes.byteLength % 8) return;
+              samples = new Float32Array(bytes.buffer);
+            } else return;
             node.port.postMessage(samples, [samples.buffer]);
+            if (sharedBuffer) bridge.postMessage({ type: "systemAudioConsumed", id, sequence: data.sequence });
           } catch { /* Geçersiz ses paketi atlanır. */ }
         } else if (data.type === "systemAudioError") {
           const error = Error(data.message || "Windows sistem sesi durdu.");
@@ -41,10 +51,21 @@ export async function startSystemAudio(signal) {
           else { stop(); capture.onerror?.(error); }
         }
       };
+      onSharedBuffer = (event) => {
+        if (event.additionalData?.id !== id || event.additionalData?.type !== "systemAudioBuffer") return;
+        const buffer = event.getBuffer();
+        if (!(buffer instanceof ArrayBuffer) || !buffer.byteLength || buffer.byteLength > 768000 || buffer.byteLength % 8) {
+          bridge.releaseBuffer(buffer);
+          return onMessage({ data: { type: "systemAudioError", id, message: "Geçersiz sistem sesi tamponu." } });
+        }
+        if (sharedBuffer) bridge.releaseBuffer(sharedBuffer);
+        sharedBuffer = buffer;
+      };
       onAbort = () => { reject(new DOMException("Paylaşım iptal edildi.", "AbortError")); stop(); };
       bridge.addEventListener("message", onMessage);
+      bridge.addEventListener("sharedbufferreceived", onSharedBuffer);
       signal?.addEventListener("abort", onAbort, { once: true });
-      bridge.postMessage({ type: "startSystemAudio", id });
+      bridge.postMessage({ type: "startSystemAudio", id, sharedBuffer: typeof bridge.releaseBuffer === "function" });
     });
     return capture;
   } catch (error) { stop(); throw error; }

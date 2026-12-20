@@ -25,6 +25,9 @@ class Sesli : Form {
     int pending;
     readonly ConcurrentQueue<byte[]> audioQueue = new ConcurrentQueue<byte[]>();
     int queuedBytes;
+    CoreWebView2SharedBuffer sharedAudio;
+    bool sharedAudioBusy;
+    long audioSequence;
     readonly System.Windows.Forms.Timer audioPump = new System.Windows.Forms.Timer { Interval = 20 };
     [STAThread] static void Main(string[] args) {
         if (args.Length == 1 && args[0] == "--version") { AttachConsole(unchecked((uint)-1)); Console.WriteLine(Assembly.GetExecutingAssembly().GetName().Version); return; }
@@ -96,6 +99,10 @@ class Sesli : Form {
             var type = request.ContainsKey("type") && request["type"].ValueKind == JsonValueKind.String ? request["type"].GetString() : null;
             id = request.ContainsKey("id") && request["id"].ValueKind == JsonValueKind.String ? request["id"].GetString() : null;
             if (type == "stopSystemAudio") { if (id == recordingId) StopAudio(); return; }
+            if (type == "systemAudioConsumed") {
+                if (id == recordingId && request.TryGetValue("sequence", out var sequence) && sequence.ValueKind == JsonValueKind.Number && sequence.TryGetInt64(out var number) && number == audioSequence) sharedAudioBusy = false;
+                return;
+            }
             if (type != "startSystemAudio" || id == null || id.Length > 64) return;
             StopAudio();
             recordingId = id;
@@ -107,6 +114,11 @@ class Sesli : Form {
             var source = await AudioBuilder().BuildAsync();
             if (recordingId != id) { source.Dispose(); return; }
             capture = source; recordingId = id;
+            if (request.TryGetValue("sharedBuffer", out var shared) && shared.ValueKind == JsonValueKind.True) {
+                if (web.Source == null || !IsTrusted(web.Source.ToString())) { StopAudio(); return; }
+                sharedAudio = web.CoreWebView2.Environment.CreateSharedBuffer(768000);
+                web.CoreWebView2.PostSharedBufferToScript(sharedAudio, CoreWebView2SharedBufferAccess.ReadOnly, JsonSerializer.Serialize(new { type = "systemAudioBuffer", id = id }));
+            }
             source.DataAvailable += (data, flags, position, qpc) => {
                 lock (audioQueue) {
                     if (data.Length == 0 || capture != source) return;
@@ -139,6 +151,7 @@ class Sesli : Form {
             while (audioQueue.TryDequeue(out var packet)) Interlocked.Add(ref queuedBytes, -packet.Length);
         }
         Interlocked.Exchange(ref pending, 0);
+        sharedAudio?.Dispose(); sharedAudio = null; sharedAudioBusy = false; audioSequence = 0;
     }
     void DrainAudio() {
         if (capture == null) return;
@@ -147,12 +160,23 @@ class Sesli : Form {
             StopAudio();
             return;
         }
+        if (sharedAudioBusy) return;
         using (var buffer = new MemoryStream()) {
             while (buffer.Length < 76800 && audioQueue.TryDequeue(out var packet)) {
                 Interlocked.Add(ref queuedBytes, -packet.Length);
                 buffer.Write(packet, 0, packet.Length);
             }
-            if (buffer.Length > 0) Send(new { type = "systemAudioData", id = recordingId, data = Convert.ToBase64String(buffer.ToArray()) });
+            if (buffer.Length == 0) return;
+            if (sharedAudio == null) Send(new { type = "systemAudioData", id = recordingId, data = Convert.ToBase64String(buffer.ToArray()) });
+            else {
+                if (buffer.Length > 768000) {
+                    Send(new { type = "systemAudioError", id = recordingId, message = "Sistem sesi paketi işlenemedi. Yayını yeniden başlat." });
+                    StopAudio(); return;
+                }
+                using (var target = sharedAudio.OpenStream()) buffer.WriteTo(target);
+                sharedAudioBusy = true;
+                Send(new { type = "systemAudioData", id = recordingId, byteLength = buffer.Length, sequence = ++audioSequence });
+            }
         }
     }
 }

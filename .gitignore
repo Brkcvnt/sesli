@@ -17,4 +17,5 @@ clients/android/.gradle/
 clients/android/build/
 clients/android/local.properties
 packages/Sesli-Kurulum.exe
+packages/Sesli-Kurulum-ARM64.exe
 packages/Sesli-Linux.deb

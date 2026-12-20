@@ -1,13 +1,19 @@
 import io
 import tarfile
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 root = Path(__file__).resolve().parents[2]
 version = json.loads((root/'package.json').read_text(encoding='utf-8-sig'))['version']
 def archive(entries):
     output = io.BytesIO()
     with tarfile.open(fileobj=output, mode='w:gz') as tar:
+        directories = {str(parent) for path, _, _ in entries for parent in PurePosixPath(path).parents}
+        for directory in sorted(directories, key=lambda name: (name.count('/'), name)):
+            info = tarfile.TarInfo('./' if directory == '.' else './' + directory + '/')
+            info.type = tarfile.DIRTYPE
+            info.mode = 0o755
+            tar.addfile(info)
         for path, mode, text in entries:
             data = text.encode()
             info = tarfile.TarInfo('./' + path)
