@@ -1,5 +1,8 @@
 name: Test
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -34,7 +37,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - run: ./clients/android/gradlew -p clients/android assembleDebug --no-daemon
+          cache: gradle
+          cache-dependency-path: clients/android/*.gradle*
+      - run: ./clients/android/gradlew -p clients/android assembleDebug --no-daemon --max-workers=2
   windows:
     needs: test
     runs-on: windows-latest

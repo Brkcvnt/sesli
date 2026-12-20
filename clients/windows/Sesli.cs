@@ -13,7 +13,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
 using NAudio.Wave;
 using NAudio.CoreAudioApi;
-[assembly: AssemblyVersion("0.2.0.0")]
+[assembly: AssemblyVersion("0.3.0.0")]
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("windows10.0.20348")]
 
 class Sesli : Form {
