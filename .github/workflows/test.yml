@@ -143,11 +143,6 @@ jobs:
           umask 077
           printf '%s' "$FLATPAK_GPG_PRIVATE_KEY" | gpg --batch --import
           sh clients/linux/sign-repo.sh release/Sesli-Linux.flatpak release site "$FLATPAK_GPG_KEY_ID"
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-      - uses: actions/deploy-pages@v4
-        id: pages
       - name: Publish versioned release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -155,7 +150,13 @@ jobs:
           tag="v$(node -p "require('./package.json').version")"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --notes-file RELEASE_NOTES.md --latest
-            exit 0
+          else
+            (cd release && sha256sum * > SHA256SUMS.txt)
+            gh release create "$tag" release/* --target "$GITHUB_SHA" --title "Sesli $tag" --notes-file RELEASE_NOTES.md --latest
           fi
-          (cd release && sha256sum * > SHA256SUMS.txt)
-          gh release create "$tag" release/* --target "$GITHUB_SHA" --title "Sesli $tag" --notes-file RELEASE_NOTES.md --latest
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > site/updates.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: pages

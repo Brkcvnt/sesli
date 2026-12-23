@@ -12,7 +12,7 @@ export function releaseProvider(request = fetch) {
     if (pending && Date.now() < until) return pending;
     until = Date.now() + 10 * 60000;
     pending = (async () => {
-      const response = await request("https://api.github.com/repos/Brkcvnt/sesli/releases/latest", {
+      const response = await request("https://brkcvnt.github.io/sesli/updates.json", {
         headers: { Accept: "application/vnd.github+json", "User-Agent": "Sesli-updater" },
         signal: AbortSignal.timeout(8000),
       });

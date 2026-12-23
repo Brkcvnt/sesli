@@ -10,7 +10,7 @@ test("güncelleme yalnızca doğrulanabilir kararlı depo paketlerini verir ve i
     { name: "Sesli-Android.apk", browser_download_url: "https://example.com/evil.apk", size: 123, digest: "sha256:" + sha256 },
   ] };
   const provider = releaseProvider(async (url, options) => {
-    calls++; assert.equal(url, "https://api.github.com/repos/Brkcvnt/sesli/releases/latest"); assert.ok(options.signal);
+    calls++; assert.equal(url, "https://brkcvnt.github.io/sesli/updates.json"); assert.ok(options.signal);
     return { ok: true, text: async () => JSON.stringify(value) };
   });
   const [a, b] = await Promise.all([provider(), provider()]);
