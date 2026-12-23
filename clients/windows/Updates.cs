@@ -59,6 +59,7 @@ static class Updates {
                 }
             }
             await Verify(file, package);
+            File.WriteAllText(file + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=" + package.Url + "\r\n");
             string installer = Path.Combine(directory, "Sesli-Update.exe");
             File.Move(file, installer, true);
             return installer;
