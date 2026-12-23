@@ -5,6 +5,7 @@ import { createMicrophone } from "./audio.js";
 import { startSystemAudio } from "./native-audio.js";
 import { voiceCue } from "./voice-cue.js";
 import { androidVoice } from "./android.js";
+import "./updates.js";
 const username = await authenticate();
 const $ = (id) => document.getElementById(id);
 const socket = io({ autoConnect: false, transports: ["websocket"] });

@@ -10,11 +10,13 @@
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>../../public/favicon.ico</ApplicationIcon>
     <DebugType>none</DebugType>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Sesli.cs" />
+    <Compile Include="Updates.cs" />
     <PackageReference Include="NAudio.Wasapi" Version="3.0.0" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
   </ItemGroup>

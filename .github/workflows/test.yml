@@ -61,23 +61,66 @@ jobs:
           if-no-files-found: error
   linux:
     needs: test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libnotify4 libsecret-1-0 libglib2.0-dev python3-gi dbus-x11 xvfb
       - run: python3 clients/linux/build.py
       - run: dpkg-deb --info packages/Sesli-Linux.deb
       - run: dpkg-deb --contents packages/Sesli-Linux.deb
+      - name: Test native Linux client and Flatpak update protocol
+        run: |
+          dpkg-deb -x packages/Sesli-Linux.deb /tmp/sesli-deb
+          xvfb-run -a /tmp/sesli-deb/usr/lib/sesli/electron --no-sandbox --smoke-test
+          gcc -Wall clients/linux/flatpak-update.c -o /tmp/sesli-flatpak-update $(pkg-config --cflags --libs gio-2.0)
+          dbus-run-session -- /usr/bin/python3 clients/linux/test-flatpak-update.py /tmp/sesli-flatpak-update
       - uses: actions/upload-artifact@v4
         with:
           name: linux
           path: packages/Sesli-Linux.deb
           if-no-files-found: error
+  flatpak:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder ostree gnupg
+      - run: flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+      - run: flatpak install --user --noninteractive flathub org.freedesktop.Sdk//25.08 org.electronjs.Electron2.BaseApp//25.08
+      - name: Build review bundle
+        run: |
+          mkdir -p packages
+          flatpak-builder --user --force-clean --disable-rofiles-fuse --default-branch=stable --repo=packages/flatpak-repo clients/linux/builddir clients/linux/io.github.brkcvnt.sesli.json
+          flatpak build-bundle packages/flatpak-repo packages/Sesli-Linux.flatpak io.github.brkcvnt.sesli stable --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo
+      - name: Verify signed-repository publishing with a disposable test key
+        env:
+          GNUPGHOME: ${{ runner.temp }}/sesli-ci-signing
+        run: |
+          mkdir -m 700 "$GNUPGHOME"
+          gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'Sesli CI <ci@example.invalid>' ed25519 sign 1d
+          key=$(gpg --list-keys --with-colons | awk -F: '$1=="fpr"{print $10; exit}')
+          sh clients/linux/sign-repo.sh packages/Sesli-Linux.flatpak "$RUNNER_TEMP/signed-bundle" "$RUNNER_TEMP/flatpak-site" "$key"
+          ostree init --repo="$RUNNER_TEMP/verified-repo" --mode=archive-z2
+          # Flatpak 1.14 frees explicit GBytes keys as GObjects; use the embedded key, then verify the pinned repository independently.
+          dbus-run-session -- flatpak install --user --assumeyes --no-related "$RUNNER_TEMP/signed-bundle/Sesli-Linux.flatpak"
+          ostree remote add --repo="$RUNNER_TEMP/verified-repo" --gpg-import="$RUNNER_TEMP/flatpak-site/public-key.gpg" --set=gpg-verify=true --set=gpg-verify-summary=true verified "file://$RUNNER_TEMP/flatpak-site/flatpak"
+          ostree pull --repo="$RUNNER_TEMP/verified-repo" verified app/io.github.brkcvnt.sesli/x86_64/stable
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-flatpak
+          path: packages/Sesli-Linux.flatpak
+          if-no-files-found: error
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [test, android, windows, linux]
+    needs: [test, android, windows, linux, flatpak]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -90,6 +133,21 @@ jobs:
           test -n "$signer"
           "$signer" verify --verbose packages/Sesli-Android.apk
           cp packages/Sesli-Android.apk release/
+      - name: Sign the Flatpak repository
+        env:
+          FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
+          FLATPAK_GPG_KEY_ID: ${{ secrets.FLATPAK_GPG_KEY_ID }}
+        run: |
+          test -n "$FLATPAK_GPG_PRIVATE_KEY" && test -n "$FLATPAK_GPG_KEY_ID"
+          sudo apt-get update && sudo apt-get install -y flatpak ostree
+          umask 077
+          printf '%s' "$FLATPAK_GPG_PRIVATE_KEY" | gpg --batch --import
+          sh clients/linux/sign-repo.sh release/Sesli-Linux.flatpak release site "$FLATPAK_GPG_KEY_ID"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: pages
       - name: Publish versioned release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -101,4 +159,3 @@ jobs:
           fi
           (cd release && sha256sum * > SHA256SUMS.txt)
           gh release create "$tag" release/* --target "$GITHUB_SHA" --title "Sesli $tag" --notes-file RELEASE_NOTES.md --latest
-

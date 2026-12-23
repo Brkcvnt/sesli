@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Sesli
+Comment=Sesli sohbet ve ekran paylaşımı
+Exec=sesli
+Icon=io.github.brkcvnt.sesli
+StartupWMClass=sesli
+Categories=Network;Chat;
+Terminal=false

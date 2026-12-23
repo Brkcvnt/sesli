@@ -26,11 +26,13 @@ public class Main extends Activity {
     int previousAudioMode;
     boolean voice, visible;
     WebMessagePort nativePort;
+    Updater updater;
     ValueCallback<Uri[]> fileCallback;
     ProgressBar progress;
     TextView errorView;
     public void onCreate(Bundle state){
         super.onCreate(state);
+        updater=new Updater(this);
         audio=(AudioManager)getSystemService(AUDIO_SERVICE);
         previousAudioMode=audio.getMode();
         web=new WebView(this);
@@ -66,6 +68,11 @@ public class Main extends Activity {
                         if("voice-off".equals(command))setVoice(false);
                         else if("voice-on".equals(command))setVoice(true);
                         else if("audio-route".equals(command) && visible)chooseRoute();
+                        else if("install-update".equals(command) && visible)updater.install();
+                        else if("client-info".equals(command)){
+                            try {nativePort.postMessage(new WebMessage(new org.json.JSONObject().put("type","client-info").put("version",updater.version()).toString()));}
+                            catch(Exception ignored){}
+                        }
                     }
                 });
                 web.postWebMessage(new WebMessage("sesli-android",new WebMessagePort[]{ports[1]}),Uri.parse(origin));
@@ -124,6 +131,7 @@ public class Main extends Activity {
     }
     protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
+        updater.returned(requestCode);
         if(requestCode==2 && fileCallback!=null){
             Uri uri=resultCode==RESULT_OK && data!=null?data.getData():null;
             fileCallback.onReceiveValue(uri!=null && "content".equals(uri.getScheme())?new Uri[]{uri}:null);fileCallback=null;
@@ -132,6 +140,13 @@ public class Main extends Activity {
     boolean isTrusted(String url){
         if(url==null)return false;
         Uri uri=Uri.parse(url);return origin.equals(uri.getScheme()+"://"+uri.getAuthority());
+    }
+    void updateStatus(String message,boolean done){
+        runOnUiThread(()->{
+            if(nativePort==null || isFinishing())return;
+            try {nativePort.postMessage(new WebMessage(new org.json.JSONObject().put("type","update-status").put("message",message).put("done",done).toString()));}
+            catch(Exception ignored){}
+        });
     }
     void nativeError(String message){
         if(nativePort!=null)nativePort.postMessage(new WebMessage(message));
@@ -188,6 +203,7 @@ public class Main extends Activity {
     protected void onPause(){visible=false;super.onPause();CookieManager.getInstance().flush();if(web!=null && !voice)web.onPause();}
     protected void onResume(){super.onResume();visible=true;if(web!=null)web.onResume();}
     protected void onDestroy(){
+        updater.close();
         setVoice(false);
         if(nativePort!=null){nativePort.close();nativePort=null;}
         if(fileCallback!=null){fileCallback.onReceiveValue(null);fileCallback=null;}

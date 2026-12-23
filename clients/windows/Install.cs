@@ -6,7 +6,7 @@ using System.Diagnostics;
 using System.Windows.Forms;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
-[assembly: AssemblyVersion("0.3.2.0")]
+[assembly: AssemblyVersion("0.4.0.0")]
 class Install {
     const string RegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Sesli";
     static string InstallDirectory { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Sesli"); } }
@@ -43,6 +43,12 @@ class Install {
     [STAThread] static void Main(string[] args) {
         if (args.Length == 1 && args[0] == "--version") return;
         try {
+            if (args.Length == 2 && args[0] == "--wait-for") {
+                int parent;
+                if (!Int32.TryParse(args[1], out parent) || parent <= 0) throw new Exception("Geçersiz uygulama işlemi.");
+                try { using (var process = Process.GetProcessById(parent)) if (!process.WaitForExit(15000)) throw new Exception("Önce açık Sesli uygulamasını kapat."); }
+                catch (ArgumentException) { }
+            }
             if (args.Length == 1 && args[0] == "--uninstall") {
                 string helper = Path.Combine(Path.GetTempPath(), "Sesli-Uninstall-" + Guid.NewGuid().ToString("N") + ".exe");
                 File.Copy(Assembly.GetExecutingAssembly().Location, helper);
@@ -64,7 +70,7 @@ class Install {
             dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
             foreach (var folder in new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.Programs }) {
                 dynamic shortcut = shell.CreateShortcut(Path.Combine(Environment.GetFolderPath(folder), "Sesli.lnk"));
-                try { shortcut.TargetPath = targetExe; shortcut.WorkingDirectory = dir; shortcut.Save(); }
+                try { shortcut.TargetPath = targetExe; shortcut.WorkingDirectory = dir; shortcut.IconLocation = targetExe + ",0"; shortcut.Save(); }
                 finally { Marshal.FinalReleaseComObject(shortcut); }
             }
             Marshal.FinalReleaseComObject(shell);
@@ -72,6 +78,7 @@ class Install {
             File.Copy(Assembly.GetExecutingAssembly().Location, uninstallExe, true);
             using (var key = Registry.CurrentUser.CreateSubKey(RegistryPath)) {
                 key.SetValue("DisplayName", "Sesli");
+                key.SetValue("DisplayIcon", targetExe + ",0");
                 key.SetValue("DisplayVersion", Assembly.GetExecutingAssembly().GetName().Version.ToString());
                 key.SetValue("Publisher", "Brkcvnt");
                 key.SetValue("InstallLocation", dir);

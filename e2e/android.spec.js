@@ -19,5 +19,5 @@ test("Android görüşme kanalı durumu, çıkış ve hata iletisi", async ({ pa
     channel.port1.close(); channel.port2.close();
     return { messages, error, visible: !document.getElementById("android-route").hidden };
   });
-  expect(result).toEqual({ messages: ["voice-on", "audio-route", "voice-off"], error: "Aygıt seçilemedi.", visible: true });
+  expect(result).toEqual({ messages: ["voice-on", "client-info", "audio-route", "voice-off"], error: "Aygıt seçilemedi.", visible: true });
 });
