@@ -101,7 +101,9 @@ jobs:
           key=$(gpg --list-keys --with-colons | awk -F: '$1=="fpr"{print $10; exit}')
           sh clients/linux/sign-repo.sh packages/Sesli-Linux.flatpak "$RUNNER_TEMP/signed-bundle" "$RUNNER_TEMP/flatpak-site" "$key"
           ostree init --repo="$RUNNER_TEMP/verified-repo" --mode=archive-z2
-          flatpak build-import-bundle --gpg-keys="$RUNNER_TEMP/flatpak-site/public-key.gpg" "$RUNNER_TEMP/verified-repo" "$RUNNER_TEMP/signed-bundle/Sesli-Linux.flatpak"
+          flatpak install --user --noninteractive --no-deploy --no-deps --no-related --gpg-file="$RUNNER_TEMP/flatpak-site/public-key.gpg" "$RUNNER_TEMP/signed-bundle/Sesli-Linux.flatpak"
+          ostree remote add --repo="$RUNNER_TEMP/verified-repo" --gpg-import="$RUNNER_TEMP/flatpak-site/public-key.gpg" --set=gpg-verify=true --set=gpg-verify-summary=true verified "file://$RUNNER_TEMP/flatpak-site/flatpak"
+          ostree pull --repo="$RUNNER_TEMP/verified-repo" verified app/io.github.brkcvnt.sesli/x86_64/stable
       - uses: actions/upload-artifact@v4
         with:
           name: linux-flatpak
