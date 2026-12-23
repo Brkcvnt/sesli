@@ -30,6 +30,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visibl
 #new-server:hover { color: white; background: #358454; }
 .server-icon { width: 42px; height: 42px; display: grid; place-items: center; background: #242428; color: #d8d8de; text-decoration: none; border-radius: 14px; font-size: 15px; font-weight: 700; }
 .brand-icon { background: var(--accent); color: white; font-size: 32px; border-radius: 15px; }
+.brand-icon img { width: 100%; height: 100%; border-radius: inherit; }
 .current-server { position: relative; }
 .current-server::before { content: ""; position: absolute; left: -12px; width: 4px; height: 26px; border-radius: 4px; background: #f3f3f5; }
 .download-icon { color: #54c58c; font-size: 25px; }

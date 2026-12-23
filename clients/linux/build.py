@@ -54,7 +54,7 @@ for file in (local/'app').iterdir():
 entries += [
     ('usr/bin/sesli', 0o755, '#!/bin/sh\nexec /usr/lib/sesli/electron "$@"\n'),
     ('usr/share/applications/io.github.brkcvnt.sesli.desktop', 0o644, (local/'io.github.brkcvnt.sesli.desktop').read_bytes()),
-    ('usr/share/icons/hicolor/scalable/apps/io.github.brkcvnt.sesli.svg', 0o644, (local/'io.github.brkcvnt.sesli.svg').read_bytes()),
+    ('usr/share/icons/hicolor/512x512/apps/io.github.brkcvnt.sesli.png', 0o644, (local/'app/icon.png').read_bytes()),
     ('usr/share/metainfo/io.github.brkcvnt.sesli.metainfo.xml', 0o644, (local/'io.github.brkcvnt.sesli.metainfo.xml').read_bytes()),
     ('usr/share/doc/sesli/copyright', 0o644, (root/'LICENSE').read_bytes()),
 ]

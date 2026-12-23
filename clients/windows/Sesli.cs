@@ -91,6 +91,7 @@ class Sesli : Form {
         audioPump.Tick += (s, e) => DrainAudio();
         audioPump.Start();
         Text = "Sesli"; Width = 1280; Height = 840;
+        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         MinimumSize = new System.Drawing.Size(800, 600);
         web.Dock = DockStyle.Fill; Controls.Add(web);
         Shown += async (sender, args) => {

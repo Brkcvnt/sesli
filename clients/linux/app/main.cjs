@@ -51,7 +51,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { window?.show(); window?.focus(); });
   app.whenReady().then(async () => {
-    window = new BrowserWindow({ width: 1280, height: 840, minWidth: 800, minHeight: 600, autoHideMenuBar: true,
+    window = new BrowserWindow({ width: 1280, height: 840, minWidth: 800, minHeight: 600, autoHideMenuBar: true, icon: path.join(__dirname, 'icon.png'),
       webPreferences: { preload: path.join(__dirname, 'preload.cjs'), additionalArguments: [`--sesli-version=${app.getVersion()}`, `--sesli-platform=${platform}`], contextIsolation: true, sandbox: true, nodeIntegration: false } });
     session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
       callback(contents === window.webContents && trusted(details.requestingUrl) && (['display-capture', 'clipboard-sanitized-write', 'fullscreen'].includes(permission) || (permission === 'media' && details.mediaTypes?.every(type => type === 'audio'))));

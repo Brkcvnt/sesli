@@ -70,7 +70,7 @@ class Install {
             dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
             foreach (var folder in new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.Programs }) {
                 dynamic shortcut = shell.CreateShortcut(Path.Combine(Environment.GetFolderPath(folder), "Sesli.lnk"));
-                try { shortcut.TargetPath = targetExe; shortcut.WorkingDirectory = dir; shortcut.Save(); }
+                try { shortcut.TargetPath = targetExe; shortcut.WorkingDirectory = dir; shortcut.IconLocation = targetExe + ",0"; shortcut.Save(); }
                 finally { Marshal.FinalReleaseComObject(shortcut); }
             }
             Marshal.FinalReleaseComObject(shell);
@@ -78,6 +78,7 @@ class Install {
             File.Copy(Assembly.GetExecutingAssembly().Location, uninstallExe, true);
             using (var key = Registry.CurrentUser.CreateSubKey(RegistryPath)) {
                 key.SetValue("DisplayName", "Sesli");
+                key.SetValue("DisplayIcon", targetExe + ",0");
                 key.SetValue("DisplayVersion", Assembly.GetExecutingAssembly().GetName().Version.ToString());
                 key.SetValue("Publisher", "Brkcvnt");
                 key.SetValue("InstallLocation", dir);

@@ -1,5 +1,6 @@
 # Sesli 0.4.0 — inceleme taslağı
 
+- Kullanıcının sağladığı Sesli logosu: web/favicon, Windows uygulama/kurulum/kısayol, Android uyarlanabilir simge ve Linux/Flatpak masaüstü simgesi.
 - Uygulama açılışında güncelleme bildirimi ve Güncellemeleri kontrol et düğmesi.
 - Windows x64/ARM64 ve Android'de doğrulanan paketi uygulama içinden indirip sistem kurulumunu başlatma. Boyut veya SHA256 uyuşmazsa kurulum yapılmaz; kullanıcı onayı gerekir.
 - Linux .deb için kendi Electron çalışma ortamı ve PackageKit güncellemesi.

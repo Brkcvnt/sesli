@@ -24,7 +24,7 @@
         "gcc -Wall flatpak-update.c -o /app/lib/sesli/flatpak-update $(pkg-config --cflags --libs gio-2.0)",
         "install -Dm644 io.github.brkcvnt.sesli.desktop /app/share/applications/io.github.brkcvnt.sesli.desktop",
         "install -Dm644 io.github.brkcvnt.sesli.metainfo.xml /app/share/metainfo/io.github.brkcvnt.sesli.metainfo.xml",
-        "install -Dm644 io.github.brkcvnt.sesli.svg /app/share/icons/hicolor/scalable/apps/io.github.brkcvnt.sesli.svg",
+        "install -Dm644 app/icon.png /app/share/icons/hicolor/512x512/apps/io.github.brkcvnt.sesli.png",
         "install -Dm644 LICENSE /app/share/licenses/io.github.brkcvnt.sesli/LICENSE"
       ],
       "sources": [
@@ -32,7 +32,6 @@
         { "type": "file", "path": "flatpak-update.c" },
         { "type": "file", "path": "io.github.brkcvnt.sesli.desktop" },
         { "type": "file", "path": "io.github.brkcvnt.sesli.metainfo.xml" },
-        { "type": "file", "path": "io.github.brkcvnt.sesli.svg" },
         { "type": "file", "path": "../../LICENSE" },
         { "type": "script", "dest-filename": "sesli", "commands": ["exec zypak-wrapper /app/lib/sesli/electron \"$@\""] }
       ]

@@ -21,7 +21,7 @@ Copy-Item -LiteralPath (Join-Path $nuget 'microsoft.web.webview2/1.0.2903.40/NOT
 $payload = Join-Path $work 'payload.zip'
 Compress-Archive -Path (Join-Path $output '*') -DestinationPath $payload
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-& $compiler /nologo /target:winexe /platform:anycpu /utf8output /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:Microsoft.CSharp.dll ('/resource:' + $payload + ',payload') ('/out:' + $installer) (Join-Path $PSScriptRoot 'Install.cs')
+& $compiler /nologo /target:winexe /platform:anycpu /utf8output ('/win32icon:' + (Join-Path $root 'public/favicon.ico')) /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:Microsoft.CSharp.dll ('/resource:' + $payload + ',payload') ('/out:' + $installer) (Join-Path $PSScriptRoot 'Install.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Windows kurulumu derlenemedi.' }
 if ($Runtime -eq ('win-' + [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())) {
     $updateCheck = Start-Process -FilePath (Join-Path $output 'Sesli.exe') -ArgumentList '--updater-self-test' -WindowStyle Hidden -Wait -PassThru
