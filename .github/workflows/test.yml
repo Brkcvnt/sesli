@@ -157,6 +157,21 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > site/updates.json
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: site
+      - name: Wait for the Pages artifact to become visible
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
+        run: |
+          for attempt in $(seq 1 12); do
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '[.artifacts[] | select(.name == env.ARTIFACT_NAME)] | length')
+            if [ "$count" = 1 ]; then exit 0; fi
+            sleep 5
+          done
+          echo 'Pages artifact was not uniquely visible.' >&2
+          exit 1
       - uses: actions/deploy-pages@v4
         id: pages
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
