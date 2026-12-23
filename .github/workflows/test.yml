@@ -84,7 +84,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder ostree gnupg
+      - run: sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder ostree gnupg gdb
       - run: flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
       - run: flatpak install --user --noninteractive flathub org.freedesktop.Sdk//25.08 org.electronjs.Electron2.BaseApp//25.08
       - name: Build review bundle
@@ -101,7 +101,7 @@ jobs:
           key=$(gpg --list-keys --with-colons | awk -F: '$1=="fpr"{print $10; exit}')
           sh clients/linux/sign-repo.sh packages/Sesli-Linux.flatpak "$RUNNER_TEMP/signed-bundle" "$RUNNER_TEMP/flatpak-site" "$key"
           ostree init --repo="$RUNNER_TEMP/verified-repo" --mode=archive-z2
-          dbus-run-session -- flatpak install --user --noninteractive --no-deps --no-related --gpg-file="$RUNNER_TEMP/flatpak-site/public-key.gpg" "$RUNNER_TEMP/signed-bundle/Sesli-Linux.flatpak"
+          dbus-run-session -- gdb --batch --return-child-result -ex run -ex 'thread apply all bt' --args flatpak install --user --assumeyes --no-related --gpg-file="$RUNNER_TEMP/flatpak-site/public-key.gpg" "$RUNNER_TEMP/signed-bundle/Sesli-Linux.flatpak"
           ostree remote add --repo="$RUNNER_TEMP/verified-repo" --gpg-import="$RUNNER_TEMP/flatpak-site/public-key.gpg" --set=gpg-verify=true --set=gpg-verify-summary=true verified "file://$RUNNER_TEMP/flatpak-site/flatpak"
           ostree pull --repo="$RUNNER_TEMP/verified-repo" verified app/io.github.brkcvnt.sesli/x86_64/stable
       - uses: actions/upload-artifact@v4
@@ -158,4 +158,3 @@ jobs:
           fi
           (cd release && sha256sum * > SHA256SUMS.txt)
           gh release create "$tag" release/* --target "$GITHUB_SHA" --title "Sesli $tag" --notes-file RELEASE_NOTES.md --latest
-
