@@ -1,6 +1,7 @@
 let voiceRoom = "salon",
   admin = false;
 import { authenticate } from "./account.js";
+import { mobilePane } from "./navigation.js";
 import { createMicrophone } from "./audio.js";
 import { startSystemAudio } from "./native-audio.js";
 import { voiceCue } from "./voice-cue.js";
@@ -160,6 +161,7 @@ $("profile-form").onsubmit = async (event) => {
   finally { event.submitter.disabled = false; }
 };
 function showChat(chat) {
+  mobilePane("chat");
   $("friends-view").hidden = true;
   $("show-friends").setAttribute("aria-pressed", "false");
   $("chat-view").hidden = !chat;
@@ -171,6 +173,7 @@ $("show-chat").onclick = () => showChat(true);
 $("show-people").onclick = () => showChat(false);
 $("people-search").oninput = render;
 $("show-friends").onclick = () => {
+  mobilePane("chat");
   $("friends-view").hidden = false;
   $("people-view").hidden = true;
   $("chat-view").hidden = true;
@@ -249,6 +252,34 @@ function renderFriends() {
     if (!rows.length) container.append(node("p", "empty-list", "Henüz kayıt yok."));
   }
 }
+function personName(name, text = name) {
+  const button = node("button", "person-name", text);
+  button.setAttribute("aria-label", name + " kullanıcı işlemleri");
+  button.onclick = () => {
+    if (name === username) { $("edit-profile").click(); return; }
+    const friend = socialState.friends.some(person => person.name === name);
+    const pending = socialState.outgoing.some(person => person.name === name);
+    const incoming = socialState.incoming.some(person => person.name === name);
+    const blocked = (socialState.blocked || []).some(person => person.name === name);
+    $("person-title").textContent = name;
+    $("person-feedback").textContent = "";
+    const add = $("person-add");
+    add.textContent = blocked ? "Kullanıcı engellendi" : friend ? "Arkadaşsınız" : pending ? "İstek gönderildi" : incoming ? "İsteği kabul et" : "Arkadaş ekle";
+    add.disabled = friend || pending || blocked;
+    add.onclick = async () => {
+      add.disabled = true;
+      const result = await socialAction("friend", { action: incoming ? "accept" : "request", name }, incoming ? "Arkadaşlık isteği kabul edildi." : "Arkadaşlık isteği gönderildi.");
+      $("person-feedback").textContent = $("friend-feedback").textContent;
+      add.disabled = !!result;
+      if (result) add.textContent = incoming ? "Arkadaşsınız" : "İstek gönderildi";
+    };
+    $("person-message").hidden = !friend;
+    $("person-message").onclick = () => { $("person-dialog").close(); openDirectMessage(name); };
+    $("person-dialog").showModal();
+  };
+  return button;
+}
+$("person-close").onclick = () => $("person-dialog").close();
 socket.on("social", (value) => {
   socialState = value;
   renderFriends();
@@ -549,9 +580,10 @@ function render() {
       );
       button.onclick = () => {
         if (!text) {
-          if (connected) return;
+          if (connected) { mobilePane("voice"); return; }
           selectVoice(channel.id);
           joinVoice();
+          mobilePane("voice");
           return;
         }
         if (selected) {
@@ -582,7 +614,7 @@ function render() {
         participants.setAttribute("aria-label", channel.name + " katılımcıları");
         for (const user of voiceMembers.get(channel.id) || []) {
           const member = node("div", "channel-member" + (user.muted ? " is-muted" : ""));
-          member.append(avatar(user.name), node("span", "channel-member-name", user.name));
+          member.append(avatar(user.name), personName(user.name));
           if (user.sharing) member.append(node("span", "live-badge", "YAYINDA"));
           if (user.muted) member.append(node("span", "muted-badge", "sessiz"));
           participants.append(member);
@@ -597,7 +629,7 @@ function render() {
   for (const user of online.filter((u) => u.name.toLocaleLowerCase("tr").includes(search))) {
     const row = node("div", "online-user");
     const label = node("div", "user-label");
-    label.append(node("strong", "", user.name + (user.id === me ? " (sen)" : "")),
+    label.append(personName(user.name, user.name + (user.id === me ? " (sen)" : "")),
       node("small", "", user.sharing ? "Ekranını paylaşıyor" : user.voice ? "Sesli sohbette" : "Çevrim içi"));
     const open = node("button", "open-chat", "↗");
     open.setAttribute("aria-label", user.name + " ile ortak kanala git");
@@ -623,7 +655,7 @@ function render() {
     const el = node("div", "member");
     const label = node("div");
     label.append(
-      node("strong", "", u.name + (u.id === me ? " (sen)" : "")),
+      personName(u.name, u.name + (u.id === me ? " (sen)" : "")),
       node(
         "small",
         "",
@@ -640,7 +672,7 @@ function render() {
       const p = node("div", "voice-person" + (u.muted ? " is-muted" : ""));
       p.append(
         avatar(u.name),
-        node("span", "", u.name + (u.muted ? " · sessiz" : "")),
+        personName(u.name, u.name + (u.muted ? " · sessiz" : "")),
       );
       $("voice-people").append(p);
     }
@@ -667,7 +699,7 @@ function addMessage(msg) {
       minute: "2-digit",
     }),
   );
-  body.append(node("strong", "", msg.name), time, node("p", "", msg.body));
+  body.append(personName(msg.name), time, node("p", "", msg.body));
   if (msg.attachment) {
     const link = node("a", "attachment", "Dosyayı aç / indir: " + msg.attachment);
     link.href = "/api/attachment/" + encodeURIComponent(msg.id); link.target = "_blank"; link.rel = "noopener";

@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#1a1a1e">
   <title>Sesli — Bir araya gel.</title>
   <link rel="icon" href="/favicon.ico" sizes="any">
@@ -19,7 +19,7 @@
       <a class="server-icon download-icon" href="/indir.html" aria-label="Uygulamayı indir">↓</a>
       <span id="app-version" class="rail-bottom"></span>
     </nav>
-    <aside class="sidebar">
+    <aside id="server-panel" class="sidebar">
       <header><strong id="server-name">Sesli Topluluğu</strong><button id="delete-server" hidden aria-label="Sunucuyu sil" title="Sunucuyu sil">×</button></header>
       <div class="sidebar-body">
         <p class="sidebar-caption">SOHBET BURADA BAŞLAR</p>
@@ -39,7 +39,7 @@
         <button id="edit-profile" type="button">Profil</button>
       </div>
     </aside>
-    <main>
+    <main id="conversation-panel">
       <header class="topbar">
         <div><span class="hash">#</span><strong id="room-title">genel</strong><span class="divider"></span><span id="room-description">Metin kanalı</span></div>
         <nav class="view-tabs" aria-label="Görünüm">
@@ -77,7 +77,7 @@
     </main>
     <aside class="members">
       <h2 class="activity-title">Şimdi aktif</h2>
-      <section class="voice-stage" aria-label="Sesli sohbet">
+      <section id="voice-panel" class="voice-stage" aria-label="Sesli sohbet">
         <div class="stage-heading"><span class="eyebrow">SES KANALI</span><span id="voice-count">0 kişi seste</span></div>
         <h1 id="voice-title">Sohbet Salonu</h1>
         <div id="voice-people" class="voice-people"></div>
@@ -105,31 +105,43 @@
           <button id="retry-share-silent">Sessiz tekrar dene</button>
         </div>
       </section>
-      <div class="members-title">KANALDAKİLER <span id="member-count">0</span></div>
-      <div id="members"></div>
+      <section id="member-list-panel" aria-label="Kanal üyeleri">
+        <div class="members-title">KANALDAKİLER <span id="member-count">0</span></div>
+        <div id="members"></div>
+      </section>
     </aside>
+    <nav class="mobile-nav" aria-label="Mobil gezinme">
+      <button data-pane="servers" aria-pressed="false" aria-controls="server-panel">Sunucular</button>
+      <button data-pane="chat" aria-pressed="true" aria-controls="conversation-panel">Sohbet</button>
+      <button data-pane="voice" aria-pressed="false" aria-controls="voice-panel">Ses</button>
+      <button data-pane="members" aria-pressed="false" aria-controls="member-list-panel">Üyeler</button>
+    </nav>
   </div>
+  <dialog id="person-dialog" aria-labelledby="person-title">
+    <h2 id="person-title"></h2><p id="person-feedback" role="status"></p>
+    <div class="dialog-actions"><button id="person-add" class="primary">Arkadaş ekle</button><button id="person-message">Mesaj gönder</button><button id="person-close" data-dialog-close>Kapat</button></div>
+  </dialog>
   <dialog id="welcome"><form id="name-form"></form></dialog>
   <dialog id="updates-dialog" aria-labelledby="updates-title">
     <h2 id="updates-title">Uygulama güncellemesi</h2>
     <p id="updates-status" role="status"></p>
     <p id="updates-warning" hidden>Kurulum için sistem onayı gerekir. Güncelleme görüşmeni sonlandırabilir.</p>
-    <div class="dialog-actions"><button id="close-updates">Daha sonra</button><button id="install-update" class="primary" hidden>Güncelle</button></div>
+    <div class="dialog-actions"><button id="close-updates" data-dialog-close>Daha sonra</button><button id="install-update" class="primary" hidden>Güncelle</button></div>
   </dialog>
   <dialog id="roles-dialog"><form id="roles-form"><h2>Üye rolü</h2>
-    <label>Kullanıcı adı <input id="role-name" required maxlength="24"></label>
-    <label>Rol <select id="role-value"><option value="member">Üye</option><option value="moderator">Moderatör</option></select></label>
+    <label for="role-name">Kullanıcı adı</label><input id="role-name" required maxlength="24" autocomplete="off">
+    <label for="role-value">Rol</label><select id="role-value"><option value="member">Üye</option><option value="moderator">Moderatör</option></select>
     <p>Moderatör kanalları yönetebilir ve kanal mesajlarını silebilir. Sunucuyu silemez veya başka üyelere rol veremez.</p>
-    <p id="roles-error" role="status"></p><button class="primary">Kaydet</button><button id="close-roles" type="button">Kapat</button>
+    <p id="roles-error" role="status"></p><div class="dialog-actions"><button class="primary">Kaydet</button><button id="close-roles" type="button" data-dialog-close>Kapat</button></div>
   </form></dialog>
   <dialog id="profile-dialog"><form id="profile-form">
     <h2>Profil</h2><label>Durum <select id="profile-status"><option value="online">Çevrim içi</option><option value="idle">Boşta</option><option value="dnd">Rahatsız etmeyin</option></select></label>
     <label>Avatar <input type="file" id="profile-avatar" accept="image/png,image/jpeg,image/webp"></label>
     <button id="remove-avatar" type="button">Avatarı kaldır</button><p id="profile-error" role="status"></p>
-    <button type="submit" class="primary">Kaydet</button><button id="close-profile" type="button">Kapat</button>
+    <button type="submit" class="primary">Kaydet</button><button id="close-profile" type="button" data-dialog-close>Kapat</button>
   </form></dialog>
   <dialog id="dm-dialog">
-    <h2 id="dm-title">Özel mesaj</h2><button id="dm-close" type="button">Kapat</button>
+    <h2 id="dm-title">Özel mesaj</h2><button id="dm-close" type="button" data-dialog-close>Kapat</button>
     <div id="dm-messages" role="log" aria-label="Özel mesajlar"></div>
     <form id="dm-form"><input id="dm-input" required maxlength="2000" aria-label="Özel mesaj" autocomplete="off"><button class="primary">Gönder</button></form>
     <p id="dm-error" role="status"></p>
@@ -141,7 +153,7 @@
       <input id="server-input" placeholder="Arkadaş grubun, oyun ekibin…" required maxlength="32">
       <p>Sunucun yalnızca senin ve davetle katılanların listesinde görünür.</p>
       <p id="server-error" role="status"></p>
-      <div class="dialog-actions"><button type="button" id="cancel-server">Vazgeç</button><button class="primary">Oluştur</button></div>
+      <div class="dialog-actions"><button type="button" id="cancel-server" data-dialog-close>Vazgeç</button><button class="primary">Oluştur</button></div>
     </form>
   </dialog>
   <div id="toast" role="status"></div>

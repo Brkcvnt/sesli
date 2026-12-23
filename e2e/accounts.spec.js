@@ -9,6 +9,7 @@ test("Burak ve Mert aynı tarayıcıda ayrı sunucu ve ayarlarla açılır", asy
   const url = `http://127.0.0.1:${server.address().port}`;
   try {
     async function signIn(name, signup) {
+      await page.getByRole("tab", { name: signup ? "Hesap aç" : "Giriş yap", exact: true }).click();
       await page.locator("#name-input").fill(name);
       await page.locator("[name=password]").fill("123456");
       await page

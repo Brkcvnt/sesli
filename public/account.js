@@ -14,31 +14,69 @@ export async function authenticate() {
   const info = await api("me");
   const dialog = el("welcome");
   const form = el("name-form");
+  document.body.classList.toggle("auth-screen", !info.name);
+  dialog.setAttribute("aria-labelledby", "account-title");
   dialog.oncancel = (e) => {
     if (!info.name) e.preventDefault();
   };
   el("rename").onclick = () => dialog.showModal();
   el("rename").title = "Hesap ve güvenlik";
   form.innerHTML = `
- <h2>${info.name ? "Hesap ve güvenlik" : "Sesli"}</h2>
- ${info.name ? '<button type="button" id="back">Sohbete dön</button>' : '<input id="name-input" name="name" autocomplete="username" placeholder="Kullanıcı adı" required>'}
- <input type="password" name="password" placeholder="Parola (yeni hesap: 6–128 karakter)" autocomplete="current-password" required maxlength="128">
- <input name="code" placeholder="Varsa iki adımlı doğrulama kodu" autocomplete="one-time-code">
+ ${info.name ? '<h2 id="account-title">Hesap ve güvenlik</h2><button type="button" id="back" data-dialog-close>Sohbete dön</button>' : `
+ <div class="auth-brand"><img src="/icon-512.png" alt="" width="44" height="44"><strong>Sesli</strong></div>
+ <h2 id="account-title">Sohbet burada başlar.</h2>
+ <p class="auth-intro">Arkadaşlarınla buluş, sesli konuş ve ekranını paylaş.</p>
+ <div class="auth-tabs" role="tablist" aria-label="Hesap işlemi">
+   <button type="button" role="tab" id="login-tab" aria-selected="true" aria-controls="auth-panel">Giriş yap</button>
+   <button type="button" role="tab" id="signup-tab" aria-selected="false" aria-controls="auth-panel" tabindex="-1">Hesap aç</button>
+ </div>`}
+ <div ${info.name ? '' : 'id="auth-panel" role="tabpanel" aria-labelledby="login-tab"'} class="auth-fields">
+ ${info.name ? '' : '<label for="name-input">Kullanıcı adı</label><input id="name-input" name="name" autocomplete="username" placeholder="Kullanıcı adın" required maxlength="24">'}
+ <label for="account-password">${info.name ? "Mevcut parola" : "Parola"}</label>
+ <input id="account-password" type="password" name="password" placeholder="Parolan" autocomplete="current-password" required maxlength="128">
+ <div id="code-field" class="auth-fields"><label for="account-code">İki adımlı doğrulama kodu <span>(varsa)</span></label>
+ <input id="account-code" name="code" placeholder="Doğrulayıcı uygulamandaki kod" autocomplete="one-time-code" inputmode="numeric"></div>
+ <p id="password-hint" hidden>Parolan 6–128 karakter olmalı.</p>
  <p id="feedback" role="status"></p>
  ${
    info.name
      ? `
  <button value="${info.mfa ? "disable" : "setup"}">İki adımlı doğrulamayı ${info.mfa ? "kapat" : "aç"}</button>
- <input name="next" type="password" autocomplete="new-password" placeholder="Yeni parola (6–128 karakter)" minlength="6" maxlength="128">
+ <label for="next-password">Yeni parola</label><input id="next-password" name="next" type="password" autocomplete="new-password" placeholder="6–128 karakter" minlength="6" maxlength="128">
  <button value="password">Parolayı değiştir</button>
  <p>${info.sessions.map((s) => (s.current ? "Bu cihaz" : "Diğer oturum") + " · " + new Date(s.created).toLocaleString("tr")).join("<br>")}</p>
  <button value="others">Diğer oturumları kapat</button>
  <button value="logout" formnovalidate>Çıkış yap</button>
  <button value="delete" class="danger">Hesabı sil</button>`
      : `
- <button class="primary" value="login">Giriş yap</button>
- <button value="signup">Hesap aç</button>`
- }`;
+ <button type="submit" id="auth-submit" class="primary" value="login">Giriş yap</button>`
+ }</div>${info.name ? '' : '<a class="auth-download" href="/indir.html">Sesli’yi bilgisayarına veya telefonuna indir →</a>'}`;
+  if (!info.name) {
+    const tabs = [el("login-tab"), el("signup-tab")];
+    function selectTab(tab) {
+      const signup = tab.id === "signup-tab";
+      for (const item of tabs) { item.setAttribute("aria-selected", String(item === tab)); item.tabIndex = item === tab ? 0 : -1; }
+      el("auth-panel").setAttribute("aria-labelledby", tab.id);
+      el("auth-submit").value = signup ? "signup" : "login";
+      el("auth-submit").textContent = signup ? "Hesap aç" : "Giriş yap";
+      el("account-password").autocomplete = signup ? "new-password" : "current-password";
+      el("account-password").minLength = signup ? 6 : 0;
+      el("account-password").setAttribute("aria-describedby", signup ? "password-hint" : "");
+      el("code-field").hidden = signup;
+      el("account-code").disabled = signup;
+      el("password-hint").hidden = !signup;
+      el("feedback").textContent = "";
+    }
+    tabs.forEach((tab, index) => {
+      tab.onclick = () => selectTab(tab);
+      tab.onkeydown = event => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const next = tabs[event.key === "Home" ? 0 : event.key === "End" ? 1 : 1 - index];
+        next.focus(); selectTab(next);
+      };
+    });
+  }
   if (info.name)
     el("back").onclick = () => {
       form.reset();
@@ -47,11 +85,12 @@ export async function authenticate() {
   else dialog.showModal();
   form.onsubmit = async (e) => {
     e.preventDefault();
-    const button = e.submitter,
+    const button = e.submitter || el("auth-submit"),
       action = button.value;
     if (action === "delete" && !confirm("Hesabın kalıcı olarak silinsin mi?"))
       return;
     button.disabled = true;
+    form.querySelectorAll('[role="tab"]').forEach(tab => { tab.disabled = true; });
     try {
       const result = await api(action);
       if (result.secret) {
@@ -67,6 +106,7 @@ export async function authenticate() {
       el("feedback").textContent = err.message;
     } finally {
       button.disabled = false;
+      form.querySelectorAll('[role="tab"]').forEach(tab => { tab.disabled = false; });
     }
   };
   return info.name;

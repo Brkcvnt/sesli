@@ -17,6 +17,7 @@ test("iki katılımcı mesajlaşır ve gerçek WebRTC bağlantısı kurar", asyn
     await page.goto("/");
     await page.locator("#name-input").fill(name + Date.now());
     await page.locator("[name=password]").fill("Test-Parola-1234");
+    await page.getByRole("tab", { name: "Hesap aç", exact: true }).click();
     await page.getByRole("button", { name: "Hesap aç" }).click();
     await expect(page.locator("#connection")).toHaveText("Çevrimiçi");
     await page.getByRole("button", { name: "Sohbet", exact: true }).click();
@@ -83,6 +84,7 @@ test("iki katılımcı mesajlaşır ve gerçek WebRTC bağlantısı kurar", asyn
   await a.locator("#leave-voice").click();
   await expect(b.locator("#voice-count")).toHaveText("1 kişi seste");
   await a.setViewportSize({ width: 390, height: 844 });
+  await a.getByRole("button", { name: "Sohbet", exact: true }).click();
   await expect(a.locator("#message")).toBeVisible();
   expect(
     await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth),

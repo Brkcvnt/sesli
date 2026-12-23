@@ -1,16 +1,34 @@
 <!doctype html>
 <html lang="tr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sesli indir</title><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/style.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1a1a1e"><title>Sesli indir</title><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/style.css"></head>
 <body><main class="download-page">
-<a href="/">← Sohbete dön</a><h1><img src="/icon-512.png" alt="" width="64" height="64"> Sesli'yi indir</h1><p>Bilgisayarında veya telefonunda sohbete devam et.</p>
-<a class="primary download-link" href="https://github.com/Brkcvnt/sesli/releases/latest/download/Sesli-Kurulum.exe">Windows uygulaması · x64</a>
-<a class="download-link" href="https://github.com/Brkcvnt/sesli/releases/latest/download/Sesli-Kurulum-ARM64.exe">Windows uygulaması · ARM64</a>
-<p>Windows 11 / build 20348+ ve Edge WebView2 Runtime gerekir. Diğer uygulamaların sesi Windows uygulamasında doğrudan yakalanır. Kurulum yayıncı sertifikasıyla imzalanmamıştır.</p>
-<a class="primary download-link" href="https://github.com/Brkcvnt/sesli/releases/latest/download/Sesli-Linux.deb">Linux uygulaması · Debian / Ubuntu</a>
-<p>Kendi Electron çalışma ortamıyla gelir. Güncellemeler uygulama içinden kontrol edilir; kurulumda sistem onayı gerekir.</p>
-<a class="primary download-link" href="https://github.com/Brkcvnt/sesli/releases/latest/download/Sesli.flatpakref">Linux Flatpak · CachyOS / Arch / diğer dağıtımlar</a>
-<p>Flatpak kurulu olmalıdır. İmzalı Sesli deposu eklendikten sonra güncellemeler uygulamadan veya yazılım merkezinden yapılır.</p>
-<a class="primary download-link" href="https://github.com/Brkcvnt/sesli/releases/latest/download/Sesli-Android.apk">Android APK · Android 8+</a>
-<p>Eski test APK'si kuruluysa yeni imza nedeniyle önce kaldırman gerekebilir. Android'de ekran/sistem sesi gönderimi desteklenmez.</p>
-<a href="https://github.com/Brkcvnt/sesli/releases/latest">Sürüm notları ve dosya özetleri</a>
-</main></body></html>
+<a class="download-back" href="/">← Sohbete dön</a>
+<header class="download-heading"><img src="/icon-512.png" alt="" width="64" height="64"><div><span class="eyebrow">SESLİ UYGULAMASI</span><h1>Sesli’yi indir</h1></div></header>
+<p class="download-intro">Bilgisayarında veya telefonunda sohbete devam et.</p>
+<p id="device-hint" role="status">Cihazına uygun paketi seç.</p>
+<section class="download-option" data-platform="windows" aria-labelledby="windows-title">
+  <span class="recommended-label" hidden>Bu cihaz için önerilen</span>
+  <h2 id="windows-title">Windows</h2><p>Windows 11 / build 20348 ve sonrası. Edge WebView2 Runtime gerekir.</p>
+  <div class="download-actions">
+    <a class="download-link" data-default href="https://github.com/Brkcvnt/sesli/releases/latest/download/Sesli-Kurulum.exe">Windows için indir · x64</a>
+    <a class="download-link secondary" href="https://github.com/Brkcvnt/sesli/releases/latest/download/Sesli-Kurulum-ARM64.exe">ARM64 için indir</a>
+  </div>
+  <p class="download-note">İşlemci mimarine uygun paketi seç. Windows uygulamasında sistem sesini paylaşabilirsin. Kurulum yayıncı sertifikasıyla imzalı değil.</p>
+</section>
+<section class="download-option" data-platform="linux" aria-labelledby="linux-title">
+  <span class="recommended-label" hidden>Bu cihaz için önerilen</span>
+  <h2 id="linux-title">Linux</h2><p>CachyOS, Arch ve diğer dağıtımlarda Flatpak kullanabilirsin. Debian / Ubuntu için .deb paketi de var.</p>
+  <div class="download-actions">
+    <a class="download-link" data-default href="https://github.com/Brkcvnt/sesli/releases/latest/download/Sesli.flatpakref">Flatpak için indir</a>
+    <a class="download-link secondary" href="https://github.com/Brkcvnt/sesli/releases/latest/download/Sesli-Linux.deb">Debian / Ubuntu · .deb</a>
+  </div>
+  <p class="download-note">Flatpak paketini açmadan önce Flatpak’i kur. İmzalı Sesli deposuyla güncellemeleri uygulamadan veya yazılım merkezinden alabilirsin. .deb paketi kendi Electron çalışma ortamıyla gelir.</p>
+</section>
+<section class="download-option" data-platform="android" aria-labelledby="android-title">
+  <span class="recommended-label" hidden>Bu cihaz için önerilen</span>
+  <h2 id="android-title">Android</h2><p>Android 8 ve sonrası için APK.</p>
+  <div class="download-actions"><a class="download-link" data-default href="https://github.com/Brkcvnt/sesli/releases/latest/download/Sesli-Android.apk">Android için indir · APK</a></div>
+  <p class="download-note">Eski test APK’si kuruluysa imza farkı nedeniyle önce onu kaldırman gerekebilir. Android’de ekran ve sistem sesi gönderimi bu sürümde desteklenmiyor.</p>
+</section>
+<footer><a href="https://github.com/Brkcvnt/sesli/releases/latest">Sürüm notları ve dosya özetleri →</a></footer>
+</main><script type="module" src="/downloads.js"></script></body></html>

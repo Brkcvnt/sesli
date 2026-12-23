@@ -1,12 +1,12 @@
-# Sesli 0.4.0
+# Sesli 0.4.1
 
-- Kullanıcının sağladığı Sesli logosu: web/favicon, Windows uygulama/kurulum/kısayol, Android uyarlanabilir simge ve Linux/Flatpak masaüstü simgesi.
-- Uygulama açılışında güncelleme bildirimi ve Güncellemeleri kontrol et düğmesi.
-- Windows x64/ARM64 ve Android'de doğrulanan paketi uygulama içinden indirip sistem kurulumunu başlatma. Boyut veya SHA256 uyuşmazsa kurulum yapılmaz; kullanıcı onayı gerekir.
-- Linux .deb için kendi Electron çalışma ortamı ve PackageKit güncellemesi.
-- CachyOS/Arch ve diğer dağıtımlar için Flatpak. Güncelleme kendi Flatpak portalıyla yapılır; ana makinede komut çalıştırma izni yoktur.
-- Flatpak için kalıcı yayıncı anahtarıyla imzalanan depo ve .flatpakref kurulumu. Test anahtarı üretimde kullanılmaz.
+- Mobilde Sunucular, Sohbet, Ses ve Üyeler sekmeleri; yalnızca seçili panel kayar, mesaj alanı ve alt gezinme ekranda kalır.
+- Android'de sistem çubukları, ekran çentiği ve klavye boşluğu kök yerleşimde hesaplanır. Geri tuşu önce açık pencereyi kapatır, ardından sohbet görünümüne döner.
+- Kullanıcı adına dokunarak arkadaşlık isteği gönderme/kabul etme; mevcut arkadaşlara özel mesaj açma.
+- Üye rolü formunda hizalı, etiketli ve tam genişlikte alanlar.
+- Ayrı giriş/kayıt sekmeleri, görünür alan etiketleri, daha okunaklı yer tutucular ve indirme bağlantısı.
+- İndirme sayfasında cihaza uygun platform kartı, Windows ARM64 ikincil düğmesi ve dar ekranda taşmayan yerleşim.
 
-Eski 0.3.x uygulamasını bu özelliği edinmek için bir kez yeni istemciyle değiştirmek gerekir. Hesap ve profil korunur. Android aynı kalıcı APK anahtarıyla güncellenir; Windows yayıncı sertifikasıyla imzalı değildir.
+18 tarayıcı testi ve Android derlemesiyle doğrulandı. Fiziksel Android cihazında durum çubuğu, klavye ve geri hareketi ayrıca kontrol edilmeli. Windows kurucusu yayıncı sertifikasıyla imzalı değildir. Linux ve Android'de ekranla sistem sesi gönderimi bu sürümde desteklenmez.
 
-Otomatik testler ve paket derlemeleri geçti. Gerçek Android kurulum izni akışı ve CachyOS/PipeWire/Wayland cihaz testi ayrıca gerekir. Linux ve Android ekranla tüm sistem sesini göndermez. Flatpak yeni izin isteyen sürümleri yazılım merkezinden onaylatır.
+Android APK mevcut kalıcı anahtarla imzalanır. Eski 0.3.x istemcilerini uygulama içi güncelleme özelliğini edinmek için bir kez yeni paketle kurmalısın.

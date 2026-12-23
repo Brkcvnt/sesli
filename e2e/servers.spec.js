@@ -25,6 +25,7 @@ test("kullanıcılar sunucu oluşturur, geçiş yapar ve kendi sunucularını si
       await page.goto(url);
       await page.locator("#name-input").fill(name);
       await page.locator("[name=password]").fill("123456");
+      await page.getByRole("tab", { name: "Hesap aç", exact: true }).click();
       await page.getByRole("button", { name: "Hesap aç" }).click();
       await expect(page.locator("#connection")).toHaveText("Çevrimiçi");
     }
@@ -103,6 +104,7 @@ test("kullanıcılar sunucu oluşturur, geçiş yapar ve kendi sunucularını si
       }),
     ).toBeVisible();
     await b.setViewportSize({ width: 390, height: 844 });
+    await b.getByRole("button", { name: "Sunucular", exact: true }).click();
     await expect(
       b.getByRole("button", { name: "Sunucu oluştur", exact: true }),
     ).toBeVisible();

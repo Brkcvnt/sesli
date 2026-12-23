@@ -100,6 +100,7 @@ test("filtre yüklenemediğinde temel filtre açıkça gösterilir", async ({
   await page.goto("/");
   await page.locator("#name-input").fill("Filtre" + Date.now());
   await page.locator("[name=password]").fill("123456");
+  await page.getByRole("tab", { name: "Hesap aç", exact: true }).click();
   await page.getByRole("button", { name: "Hesap aç" }).click();
   await expect(page.locator("#connection")).toHaveText("Çevrimiçi");
   await page

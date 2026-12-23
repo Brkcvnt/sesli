@@ -48,11 +48,16 @@ public class Main extends Activity {
         web.getSettings().setMediaPlaybackRequiresUserGesture(false);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
-        if(Build.VERSION.SDK_INT>=30) web.setOnApplyWindowInsetsListener((view,insets)->{
-            android.graphics.Insets safe=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.ime());
-            view.setPadding(safe.left,safe.top,safe.right,safe.bottom);
-            return insets;
-        });
+        if(Build.VERSION.SDK_INT>=30){
+            getWindow().setDecorFitsSystemWindows(false);
+            layout.setOnApplyWindowInsetsListener((view,insets)->{
+                android.graphics.Insets safe=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
+                view.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+                return WindowInsets.CONSUMED;
+            });
+            layout.requestApplyInsets();
+        }
+        if(Build.VERSION.SDK_INT>=33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::handleBack);
         web.setWebViewClient(new WebViewClient(){
             public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){
                 setVoice(false);
@@ -212,7 +217,13 @@ public class Main extends Activity {
         if(audio!=null)audio.setMode(previousAudioMode);
         super.onDestroy();
     }
-    public void onBackPressed(){ if(web!=null && web.canGoBack())web.goBack(); else super.onBackPressed(); }
+    void handleBack(){
+        if(web!=null && isTrusted(web.getUrl())){
+            web.evaluateJavascript("typeof window.sesliBack === 'function' && window.sesliBack()",result->{if(!isFinishing() && !"true".equals(result))navigateBack();});
+        } else navigateBack();
+    }
+    void navigateBack(){if(web!=null && web.canGoBack())web.goBack();else super.onBackPressed();}
+    public void onBackPressed(){handleBack();}
     public void onRequestPermissionsResult(int id,String[] names,int[] results){
         super.onRequestPermissionsResult(id,names,results);
         if(id==1 && pending!=null){

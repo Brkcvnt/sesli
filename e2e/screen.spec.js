@@ -53,6 +53,7 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }) =>
       await page.goto(url);
       await page.locator("#name-input").fill(name + Date.now());
       await page.locator("[name=password]").fill("123456");
+      await page.getByRole("tab", { name: "Hesap aç", exact: true }).click();
       await page.getByRole("button", { name: "Hesap aç" }).click();
       await expect(page.locator("#connection")).toHaveText("Çevrimiçi");
       await page

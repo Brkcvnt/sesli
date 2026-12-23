@@ -28,6 +28,7 @@ test("web kullanıcısında manuel kontrol açıklaması gösterilir", async ({ 
   await page.goto("/");
   await page.locator("#name-input").fill("UpdateTest" + Date.now());
   await page.locator("[name=password]").fill("123456");
+  await page.getByRole("tab", { name: "Hesap aç", exact: true }).click();
   await page.getByRole("button", { name: "Hesap aç" }).click();
   await expect(page.locator("#connection")).toHaveText("Çevrimiçi");
   await page.getByRole("button", { name: "Güncellemeleri kontrol et", exact: true }).click();

@@ -35,6 +35,7 @@ test("olmayan kanal genel kanalına döner, kaybolan oturum giriş ekranını a�
       page.getByRole("button", { name: "Kurtarma koduyla parola sıfırla" }),
     ).toHaveCount(0);
     await page.locator("[name=password]").fill("123456");
+    await page.getByRole("tab", { name: "Hesap aç", exact: true }).click();
     await page.getByRole("button", { name: "Hesap aç" }).click();
     await expect(page.locator("#connection")).toHaveText("Çevrimiçi");
     await expect(page.locator("#room-title")).toHaveText("genel");
