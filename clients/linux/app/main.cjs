@@ -40,7 +40,7 @@ async function install() {
       app.relaunch(); app.exit();
     } finally { await unlink(file).catch(() => {}); }
   } catch (error) {
-    const message = error.code === 2 ? 'Flatpak deposunda güncel paket bulunamadı.' : error.cmd || error.code === 'ENOENT' ? 'Sistem kurulumu tamamlamadı. İzni kontrol et veya yazılım merkezini kullan.' : error.message;
+    const message = flatpak && error.code === 2 ? 'Flatpak deposunda güncel paket bulunamadı.' : error.cmd || error.code === 'ENOENT' ? 'Sistem kurulumu tamamlamadı. İzni kontrol et veya yazılım merkezini kullan.' : error.message;
     status('Güncelleme tamamlanamadı. ' + message, true);
   }
   finally { updating = false; }
