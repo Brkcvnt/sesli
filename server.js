@@ -2,6 +2,7 @@ import { accounts, trustedOrigin } from "./accounts.js";
 import { friends } from "./friends.js";
 import { profiles } from "./profiles.js";
 import { iceProvider } from "./turn.js";
+import { releaseProvider } from "./updates.js";
 import { on } from "./limits.js";
 process.env.PUBLIC_URL ||= process.env.RENDER_EXTERNAL_URL || "";
 import express from "express";
@@ -19,6 +20,7 @@ export async function createApp(
   file = process.env.DATABASE_URL || process.env.DB_FILE || "data/sesli.db",
 ) {
   const app = express();
+  const latestRelease = releaseProvider();
   if (process.env.RENDER) app.set("trust proxy", 1);
   else if (process.env.PUBLIC_URL) app.set("trust proxy", "loopback");
   const server = createServer(app);
@@ -105,6 +107,11 @@ export async function createApp(
     PRIMARY KEY(server,name), FOREIGN KEY(server,name) REFERENCES server_members(server,name) ON DELETE CASCADE);`);
   const profile = await profiles(io, db, users);
   const getIceServers = iceProvider();
+  app.get("/api/updates", async (_req, res) => {
+    res.set("Cache-Control", "public, max-age=60");
+    try { res.json(await latestRelease()); }
+    catch { res.status(503).json({ error: "Güncelleme bilgisi alınamadı. Biraz sonra tekrar dene." }); }
+  });
   app.get("/api/config", async (req, res) => {
     const name = app.locals.identity(req);
     res.set("Cache-Control", "private, no-store");

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.brkcvnt.sesli</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Sesli</name>
+  <summary>Voice chat and screen sharing</summary>
+  <summary xml:lang="tr">Sesli sohbet ve ekran paylaşımı</summary>
+  <description><p>Sesli connects friends through text channels, voice chat and screen sharing.</p></description>
+  <launchable type="desktop-id">io.github.brkcvnt.sesli.desktop</launchable>
+  <url type="homepage">https://github.com/Brkcvnt/sesli</url>
+  <url type="bugtracker">https://github.com/Brkcvnt/sesli/issues</url>
+  <developer id="io.github.brkcvnt"><name>Brkcvnt</name></developer>
+  <releases><release version="0.4.0" date="2026-12-20"/></releases>
+</component>

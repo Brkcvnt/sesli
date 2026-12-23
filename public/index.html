@@ -27,6 +27,7 @@
         <button id="leave-server" class="danger" hidden>Sunucudan ayrıl</button>
         <button id="manage-roles" hidden>Üye rollerini yönet</button>
         <a href="/indir.html">↓ Uygulamayı indir</a>
+        <button id="check-updates">Güncellemeleri kontrol et</button>
       </div>
       <div class="profile">
         <div class="avatar" id="my-avatar">?</div>
@@ -107,6 +108,12 @@
     </aside>
   </div>
   <dialog id="welcome"><form id="name-form"></form></dialog>
+  <dialog id="updates-dialog" aria-labelledby="updates-title">
+    <h2 id="updates-title">Uygulama güncellemesi</h2>
+    <p id="updates-status" role="status"></p>
+    <p id="updates-warning" hidden>Kurulum için sistem onayı gerekir. Güncelleme görüşmeni sonlandırabilir.</p>
+    <div class="dialog-actions"><button id="close-updates">Daha sonra</button><button id="install-update" class="primary" hidden>Güncelle</button></div>
+  </dialog>
   <dialog id="roles-dialog"><form id="roles-form"><h2>Üye rolü</h2>
     <label>Kullanıcı adı <input id="role-name" required maxlength="24"></label>
     <label>Rol <select id="role-value"><option value="member">Üye</option><option value="moderator">Moderatör</option></select></label>

@@ -19,3 +19,8 @@ clients/android/local.properties
 packages/Sesli-Kurulum.exe
 packages/Sesli-Kurulum-ARM64.exe
 packages/Sesli-Linux.deb
+packages/Sesli-Linux.flatpak
+packages/flatpak-repo/
+clients/linux/__pycache__/
+.flatpak-builder/
+clients/linux/builddir/

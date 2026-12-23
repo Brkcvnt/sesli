@@ -13,7 +13,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
 using NAudio.Wave;
 using NAudio.CoreAudioApi;
-[assembly: AssemblyVersion("0.3.2.0")]
+[assembly: AssemblyVersion("0.4.0.0")]
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("windows10.0.20348")]
 
 class Sesli : Form {
@@ -28,9 +28,16 @@ class Sesli : Form {
     CoreWebView2SharedBuffer sharedAudio;
     bool sharedAudioBusy;
     long audioSequence;
+    bool updating;
     readonly System.Windows.Forms.Timer audioPump = new System.Windows.Forms.Timer { Interval = 20 };
     [STAThread] static void Main(string[] args) {
         if (args.Length == 1 && args[0] == "--version") { AttachConsole(unchecked((uint)-1)); Console.WriteLine(Assembly.GetExecutingAssembly().GetName().Version); return; }
+        if (args.Length == 1 && args[0] == "--updater-self-test") {
+            AttachConsole(unchecked((uint)-1));
+            try { Updates.SelfTest(); Console.WriteLine("Güncelleme doğrulaması geçti."); }
+            catch (Exception error) { Console.WriteLine(error.Message); Environment.ExitCode = 1; }
+            return;
+        }
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348)) { MessageBox.Show("Windows 11 veya Windows build 20348 ve sonrası gerekli.", "Sesli"); return; }
         if (args.Length == 1 && args[0] == "--media-self-test") {
             AttachConsole(unchecked((uint)-1));
@@ -98,6 +105,7 @@ class Sesli : Form {
                 web.CoreWebView2.NewWindowRequested += (s, e) => { e.Handled = true; if (e.IsUserInitiated) OpenExternal(e.Uri); };
                 web.CoreWebView2.WebMessageReceived += OnMessage;
                 await web.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync("window.sesliDesktopAudio = true;");
+                await web.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync("window.sesliClient = " + JsonSerializer.Serialize(new { platform = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "windows-arm64" : "windows-x64", version = Assembly.GetExecutingAssembly().GetName().Version.ToString(3) }) + ";");
                 web.Source = new Uri(Origin);
             } catch (Exception error) {
                 MessageBox.Show("Microsoft Edge WebView2 Runtime gerekli. " + error.Message, "Sesli");
@@ -126,6 +134,7 @@ class Sesli : Form {
             var request = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(e.WebMessageAsJson);
             if (request == null) return;
             var type = request.ContainsKey("type") && request["type"].ValueKind == JsonValueKind.String ? request["type"].GetString() : null;
+            if (type == "installUpdate") { await InstallUpdate(); return; }
             id = request.ContainsKey("id") && request["id"].ValueKind == JsonValueKind.String ? request["id"].GetString() : null;
             if (type == "stopSystemAudio") { if (id == recordingId) StopAudio(); return; }
             if (type == "systemAudioConsumed") {
@@ -171,6 +180,24 @@ class Sesli : Form {
             if (id == recordingId) StopAudio();
             Send(new { type = "systemAudioError", id = id, message = "Sistem sesi açılamadı: " + error.Message });
         }
+    }
+    async Task InstallUpdate() {
+        if (updating) return;
+        updating = true;
+        try {
+            string platform = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "windows-arm64" : "windows-x64";
+            var package = await Updates.Latest(Origin, platform);
+            if (package.Version <= Version.Parse(Assembly.GetExecutingAssembly().GetName().Version.ToString(3))) {
+                Send(new { type = "update-status", message = "Uygulaman güncel.", done = true }); return;
+            }
+            if (MessageBox.Show(this, "Sesli " + package.Version + " indirilsin ve kurulsun mu? Uygulama yeniden başlayacak.", "Sesli güncellemesi", MessageBoxButtons.YesNo) != DialogResult.Yes) {
+                Send(new { type = "update-status", message = "Güncelleme ertelendi.", done = true }); return;
+            }
+            string file = await Updates.Download(package, percent => Send(new { type = "update-status", message = "Güncelleme indiriliyor · %" + percent }));
+            Process.Start(new ProcessStartInfo(file, "--wait-for " + Environment.ProcessId) { UseShellExecute = true });
+            Close();
+        } catch (Exception error) { Send(new { type = "update-status", message = "Güncelleme kurulamadı: " + error.Message, error = true }); }
+        finally { updating = false; }
     }
     void StopAudio() {
         var source = capture;

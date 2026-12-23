@@ -1,0 +1,41 @@
+{
+  "app-id": "io.github.brkcvnt.sesli",
+  "runtime": "org.freedesktop.Platform",
+  "runtime-version": "25.08",
+  "sdk": "org.freedesktop.Sdk",
+  "base": "org.electronjs.Electron2.BaseApp",
+  "base-version": "25.08",
+  "command": "sesli",
+  "finish-args": ["--share=network", "--share=ipc", "--socket=wayland", "--socket=fallback-x11", "--socket=pulseaudio", "--device=dri", "--talk-name=org.freedesktop.portal.Flatpak"],
+  "modules": [
+    {
+      "name": "electron",
+      "buildsystem": "simple",
+      "build-commands": ["mkdir -p /app/lib/sesli", "cp -a . /app/lib/sesli/"],
+      "sources": [{ "type": "archive", "url": "https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-linux-x64.zip", "sha256": "fac4e412c83c71d4fe78c098aba46486db84e76e7511bce28dfe914ee2c737a3", "strip-components": 0 }]
+    },
+    {
+      "name": "sesli",
+      "buildsystem": "simple",
+      "build-commands": [
+        "mkdir -p /app/lib/sesli/resources/app",
+        "cp -a app/. /app/lib/sesli/resources/app/",
+        "install -Dm755 sesli /app/bin/sesli",
+        "gcc -Wall flatpak-update.c -o /app/lib/sesli/flatpak-update $(pkg-config --cflags --libs gio-2.0)",
+        "install -Dm644 io.github.brkcvnt.sesli.desktop /app/share/applications/io.github.brkcvnt.sesli.desktop",
+        "install -Dm644 io.github.brkcvnt.sesli.metainfo.xml /app/share/metainfo/io.github.brkcvnt.sesli.metainfo.xml",
+        "install -Dm644 io.github.brkcvnt.sesli.svg /app/share/icons/hicolor/scalable/apps/io.github.brkcvnt.sesli.svg",
+        "install -Dm644 LICENSE /app/share/licenses/io.github.brkcvnt.sesli/LICENSE"
+      ],
+      "sources": [
+        { "type": "dir", "path": "app", "dest": "app" },
+        { "type": "file", "path": "flatpak-update.c" },
+        { "type": "file", "path": "io.github.brkcvnt.sesli.desktop" },
+        { "type": "file", "path": "io.github.brkcvnt.sesli.metainfo.xml" },
+        { "type": "file", "path": "io.github.brkcvnt.sesli.svg" },
+        { "type": "file", "path": "../../LICENSE" },
+        { "type": "script", "dest-filename": "sesli", "commands": ["exec zypak-wrapper /app/lib/sesli/electron \"$@\""] }
+      ]
+    }
+  ]
+}
