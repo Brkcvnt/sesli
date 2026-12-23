@@ -97,7 +97,7 @@ jobs:
           GNUPGHOME: ${{ runner.temp }}/sesli-ci-signing
         run: |
           mkdir -m 700 "$GNUPGHOME"
-          gpg --batch --passphrase '' --quick-generate-key 'Sesli CI <ci@example.invalid>' ed25519 sign 1d
+          gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'Sesli CI <ci@example.invalid>' ed25519 sign 1d
           key=$(gpg --list-keys --with-colons | awk -F: '$1=="fpr"{print $10; exit}')
           sh clients/linux/sign-repo.sh packages/Sesli-Linux.flatpak "$RUNNER_TEMP/signed-bundle" "$RUNNER_TEMP/flatpak-site" "$key"
           ostree init --repo="$RUNNER_TEMP/verified-repo" --mode=archive-z2

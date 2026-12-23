@@ -32,7 +32,7 @@ async function check(manual = false) {
     el("install-update").hidden = !available;
     el("updates-warning").hidden = !available;
     if (manual || available) show();
-  } catch (error) { if (manual) el("updates-status").textContent = error.message; }
+  } catch { if (manual) el("updates-status").textContent = "Güncelleme kontrol edilemedi. Bağlantını kontrol edip tekrar dene."; }
   finally { checking = false; }
 }
 el("check-updates").onclick = () => check(true);

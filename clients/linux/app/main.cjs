@@ -39,7 +39,10 @@ async function install() {
       await unlink(file);
       app.relaunch(); app.exit();
     } finally { await unlink(file).catch(() => {}); }
-  } catch (error) { status('Güncelleme tamamlanamadı. ' + (error.code === 2 ? 'Flatpak deposunda güncel paket bulunamadı.' : error.message), true); }
+  } catch (error) {
+    const message = error.code === 2 ? 'Flatpak deposunda güncel paket bulunamadı.' : error.cmd || error.code === 'ENOENT' ? 'Sistem kurulumu tamamlamadı. İzni kontrol et veya yazılım merkezini kullan.' : error.message;
+    status('Güncelleme tamamlanamadı. ' + message, true);
+  }
   finally { updating = false; }
 }
 app.setName('Sesli');
@@ -51,9 +54,9 @@ else {
     window = new BrowserWindow({ width: 1280, height: 840, minWidth: 800, minHeight: 600, autoHideMenuBar: true,
       webPreferences: { preload: path.join(__dirname, 'preload.cjs'), additionalArguments: [`--sesli-version=${app.getVersion()}`, `--sesli-platform=${platform}`], contextIsolation: true, sandbox: true, nodeIntegration: false } });
     session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
-      callback(contents === window.webContents && trusted(details.requestingUrl) && (permission === 'display-capture' || (permission === 'media' && details.mediaTypes?.every(type => type === 'audio'))));
+      callback(contents === window.webContents && trusted(details.requestingUrl) && (['display-capture', 'clipboard-sanitized-write', 'fullscreen'].includes(permission) || (permission === 'media' && details.mediaTypes?.every(type => type === 'audio'))));
     });
-    session.defaultSession.setPermissionCheckHandler((contents, permission, requestingOrigin) => contents === window.webContents && trusted(requestingOrigin) && ['media', 'display-capture'].includes(permission));
+    session.defaultSession.setPermissionCheckHandler((contents, permission, requestingOrigin, details) => contents === window.webContents && trusted(requestingOrigin) && (['display-capture', 'clipboard-sanitized-write', 'fullscreen'].includes(permission) || (permission === 'media' && details.mediaType === 'audio')));
     session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
       const respond = value => { try { callback(value); } catch {} };
       try {

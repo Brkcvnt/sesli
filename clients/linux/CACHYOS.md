@@ -2,6 +2,8 @@
 
 Sesli Flatpak, x86_64 CachyOS'ta kendi Electron çalışma ortamıyla çalışır. Wayland ve X11 desteklenir; ağ, PulseAudio/PipeWire sesi, ekran portalı ve kendi Flatpak güncelleme portalını kullanır. Ana sisteme komut çalıştırma veya tüm dosyalara erişim izni verilmez.
 
+Eski tarayıcı başlatıcısından geçişte yeniden giriş gerekebilir. Sunucudaki hesaplar, avatarlar, sunucular ve kişisel ayarlar korunur; eski Chromium profili silinmez.
+
 İlk kurulum için:
 
 ```sh
