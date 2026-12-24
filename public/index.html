@@ -28,6 +28,7 @@
         <a id="invite" href="/" title="Davet bağlantısını kopyala">＋ Arkadaşlarını davet et</a>
         <button id="leave-server" class="danger" hidden>Sunucudan ayrıl</button>
         <button id="manage-roles" hidden>Üye rollerini yönet</button>
+        <button id="manage-bans" hidden>Sunucu yasaklarını yönet</button>
         <a href="/indir.html">↓ Uygulamayı indir</a>
         <button id="check-updates">Güncellemeleri kontrol et</button>
       </div>
@@ -37,6 +38,7 @@
         <div class="profile-audio"><button id="mute" hidden>Mikrofonu kapat</button><button id="deafen" hidden>Sesi kapat</button></div>
         <button id="rename" aria-label="Hesap ve güvenlik" title="Hesap ve güvenlik">⚙</button>
         <button id="edit-profile" type="button">Profil</button>
+        <button id="open-audio-settings" aria-label="Uygulama ayarları" title="Ses ve uygulama ayarları">Ayarlar</button>
       </div>
     </aside>
     <main id="conversation-panel">
@@ -87,7 +89,7 @@
           <button id="leave-voice" class="danger" hidden>Ayrıl</button>
         </div>
         <label class="share-sound"><input id="share-audio" type="checkbox"> Ekran sesini de paylaş</label>
-        <p class="share-hint">Ses için paylaşım penceresindeki ses paylaşımını da aç.</p>
+        <p id="share-audio-note" class="share-hint">Ses için paylaşım penceresindeki ses paylaşımını da aç.</p>
         <details class="audio-settings">
           <summary>Ses ve yayın ayarları</summary>
           <label>Yayın kalitesi <select id="quality" aria-label="Yayın kalitesi"><option value="720">720p</option><option value="1080">1080p</option></select></label>
@@ -98,6 +100,7 @@
         </details>
         <div id="screens"></div>
         <div id="voice-status" aria-live="polite"></div>
+        <p id="moderation-status" class="danger-text" role="status"></p>
         <p id="network-status" role="status"></p>
         <div id="share-recovery" class="voice-actions" hidden>
           <p class="share-hint">Sekme sesi için paylaşım penceresinde sesli Chrome sekmesini seç.</p>
@@ -121,6 +124,36 @@
     <h2 id="person-title"></h2><p id="person-feedback" role="status"></p>
     <div class="dialog-actions"><button id="person-add" class="primary">Arkadaş ekle</button><button id="person-message">Mesaj gönder</button><button id="person-close" data-dialog-close>Kapat</button></div>
   </dialog>
+  <dialog id="audio-dialog" class="settings-dialog" aria-labelledby="settings-title">
+    <header class="dialog-heading"><h2 id="settings-title">Uygulama ayarları</h2><button id="close-audio-settings" data-dialog-close aria-label="Ayarları kapat">Kapat</button></header>
+    <nav class="settings-tabs" role="tablist" aria-label="Ayar bölümleri"><button role="tab" aria-selected="true" aria-controls="sound-settings">Ses ve görüntü</button><button role="tab" aria-selected="false" aria-controls="about-settings">Hakkında</button></nav>
+    <section id="sound-settings" role="tabpanel">
+      <h3>Ses ayarları</h3><p class="muted-text">Seçimlerin bu cihazda hesabına özel saklanır.</p>
+      <label for="audio-input">Giriş cihazı · Mikrofon</label><select id="audio-input"></select>
+      <label for="input-volume">Mikrofon seviyesi <output id="input-volume-value">100%</output></label><input id="input-volume" type="range" min="0" max="200" value="100">
+      <div class="microphone-test"><button id="test-microphone">Mikrofonu test et</button><meter id="microphone-meter" min="0" max="1" value="0" aria-label="Mikrofon seviyesi"></meter></div>
+      <label for="audio-output">Çıkış cihazı · Hoparlör / kulaklık</label><select id="audio-output"></select><p id="output-support" class="muted-text"></p>
+      <label for="output-volume">Çıkış seviyesi <output id="output-volume-value">100%</output></label><input id="output-volume" type="range" min="0" max="200" value="100">
+      <p class="muted-text">100% üzeri seviyeler seste bozulmaya yol açabilir.</p>
+      <p id="audio-feedback" role="status"></p>
+    </section>
+    <section id="about-settings" role="tabpanel" hidden><img class="about-logo" src="/icon-512.png" alt="Sesli logosu" width="88" height="88"><h3>Sesli</h3><p>Arkadaşlarınla bir araya gel.</p><p><strong>Geliştiren:</strong> Brkcvnt<br><strong>Tasarım:</strong> Xantheos</p><a href="/indir.html">Uygulamaları indir</a> · <a href="https://github.com/Brkcvnt/sesli" target="_blank" rel="noopener">Kaynak kodu</a><p><a href="/licenses/WEBRTC-NOTICES.txt" target="_blank" rel="noopener">Android WebRTC lisansları</a></p></section>
+  </dialog>
+  <dialog id="person-card" aria-label="Kullanıcı profili"><div id="person-card-content"></div><button data-dialog-close data-close-dialog>Kapat</button></dialog>
+  <dialog id="server-profile-dialog" aria-labelledby="server-profile-title"><form id="server-profile-form">
+    <h2 id="server-profile-title">Sunucu profili</h2><p>Bu değişiklik yalnızca seçili sunucuda görünür.</p>
+    <label for="server-profile-name">Sunucudaki görünen ad</label><input id="server-profile-name" maxlength="32" autocomplete="off">
+    <label for="server-profile-avatar">Sunucu avatarı</label><input id="server-profile-avatar" type="file" accept="image/png,image/jpeg,image/webp">
+    <label><input id="server-profile-clear" type="checkbox">Sunucu avatarını kaldır</label><p id="server-profile-error" role="status"></p>
+    <div class="dialog-actions"><button type="submit" class="primary">Kaydet</button><button type="button" data-dialog-close data-close-dialog>Kapat</button></div>
+  </form></dialog>
+  <dialog id="channel-dialog" aria-labelledby="channel-title"><form id="channel-form">
+    <h2 id="channel-title">Kanal ayarları</h2><label for="channel-name">Kanal adı</label><input id="channel-name" required maxlength="32">
+    <label for="channel-category">Kategori</label><input id="channel-category" maxlength="32" placeholder="Örneğin: Oyun, Sohbet, Ekip">
+    <label><input id="channel-private" type="checkbox">Özel kanal · yalnızca yönetim rolleri</label><p id="channel-error" role="status"></p>
+    <div class="dialog-actions"><button class="primary">Kaydet</button><button type="button" data-dialog-close data-close-dialog>Kapat</button></div>
+  </form></dialog>
+  <dialog id="bans-dialog" aria-labelledby="bans-title"><h2 id="bans-title">Sunucu yasakları</h2><div id="bans-list"></div><p id="bans-error" role="status"></p><button data-close-dialog data-dialog-close>Kapat</button></dialog>
   <dialog id="welcome"><form id="name-form"></form></dialog>
   <dialog id="updates-dialog" aria-labelledby="updates-title">
     <h2 id="updates-title">Uygulama güncellemesi</h2>

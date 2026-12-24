@@ -1,0 +1,43 @@
+<!doctype html><meta name="viewport" content="width=device-width"><title>Capture integration test</title>
+<video id="preview" muted autoplay playsinline width="320"></video>
+<script type="module">
+import { androidVoice } from './android.js';
+import { startAndroidScreen } from './android-screen.js';
+window.addEventListener('sesli-client-ready', () => window.booted = true);
+const Peer = window.RTCPeerConnection;
+window.RTCPeerConnection = class extends Peer { constructor(...args) { super(...args); window.testPeer = this; } };
+let capture, mic, context, timer;
+window.result = {};
+window.begin = async (fps, audio) => {
+  window.result = {};
+  try {
+    mic = await navigator.mediaDevices.getUserMedia({audio:true});
+    androidVoice(true);
+    capture = await startAndroidScreen({audio, height:720, fps}, new AbortController().signal);
+    capture.onerror = error => window.result.error = error.message;
+    const preview = document.getElementById('preview'); preview.srcObject = capture.stream; await preview.play();
+    let analyser;
+    if (audio) {
+      context = new AudioContext({sampleRate:48000}); await context.resume();
+      analyser = context.createAnalyser(); context.createMediaStreamSource(capture.stream).connect(analyser);
+    }
+    window.result.ready = true;
+    const canvas = document.createElement('canvas'); canvas.width = 320; canvas.height = 180;
+    timer = setInterval(() => {
+      try {
+        canvas.getContext('2d').drawImage(preview,0,0,320,180);
+        const pixel=canvas.getContext('2d').getImageData(160,90,1,1).data;
+        window.result.green ||= pixel[1]>150 && pixel[0]<80;
+        window.result.mic = mic.getAudioTracks()[0].readyState === 'live';
+        window.result.tracks = capture.stream.getAudioTracks().length;
+        window.testPeer.getStats().then(stats=>stats.forEach(report=>{if(report.type==='inbound-rtp' && report.kind==='video')window.result.decoded=report.framesDecoded;}));
+        if(analyser){const data=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(data);window.result.sound ||= data.some(sample=>Math.abs(sample)>0.05);}
+      }catch(error){window.result.error=error.message;}
+    },100);
+  }catch(error){window.result.error=error.message;}
+};
+window.end = () => {
+  clearInterval(timer);capture?.stop();mic?.getTracks().forEach(track=>track.stop());context?.close();androidVoice(false);
+  window.result.stopped = capture?.stream.getTracks().every(track=>track.readyState==='ended');
+};
+</script>

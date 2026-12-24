@@ -6,10 +6,17 @@ import { createMicrophone } from "./audio.js";
 import { startSystemAudio } from "./native-audio.js";
 import { voiceCue } from "./voice-cue.js";
 import { androidVoice } from "./android.js";
+import { startAndroidScreen } from "./android-screen.js";
+import { audioPreferences, audioRouter } from "./audio-preferences.js";
+import { audioSettings } from "./audio-settings.js";
+import { userMenu } from "./user-menu.js";
+import { channelGroup, editChannel } from "./channels.js";
+import { icon } from "./icons.js";
 import "./updates.js";
 const username = await authenticate();
 const $ = (id) => document.getElementById(id);
 const socket = io({ autoConnect: false, transports: ["websocket"] });
+document.addEventListener("click", event => event.target.closest("[data-close-dialog]")?.closest("dialog")?.close());
 let serverId = "community";
 let me,
   room = "lounge",
@@ -21,6 +28,34 @@ let me,
   deafened = false,
   generation = 0;
 const peers = new Map();
+const audioPrefs = audioPreferences(username);
+const speaking = (name, on) => document.querySelectorAll("[data-speaker]").forEach(element => { if (element.dataset.speaker === name) element.classList.toggle("is-speaking", on); });
+const router = audioRouter(audioPrefs, speaking);
+audioSettings(audioPrefs, router, () => microphone, () => $("noise").checked);
+setInterval(() => {
+  if (!microphone?.analyser) return speaking(username, false);
+  const samples = new Float32Array(microphone.analyser.fftSize); microphone.analyser.getFloatTimeDomainData(samples);
+  speaking(username, !muted && Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length) > 0.025);
+}, 100);
+function applyAudio() {
+  const self = state.users.find(user => user.id === me);
+  const disabled = muted || self?.serverMuted || self?.serverDeafened;
+  $("mute").disabled = !!(self?.serverMuted || self?.serverDeafened);
+  $("moderation-status").textContent = self?.serverDeafened ? "Bu sunucuda sağırlaştırıldın. Ses bağlantın yönetici izniyle yeniden açılır." : self?.serverMuted ? "Bu sunucuda mikrofonun yönetici tarafından susturuldu." : "";
+  stream?.getAudioTracks().forEach(track => track.enabled = !disabled);
+  microphone?.input.getAudioTracks().forEach(track => track.enabled = !disabled);
+  router.deafen(deafened || self?.serverDeafened);
+  for (const [id, peer] of peers) {
+    const user = state.users.find(user => user.id === id);
+    router.update(id, "voice", { serverMuted: !!user?.serverMuted });
+    const track = audioPrefs.person(user?.name || "").deafened || self?.serverMuted || self?.serverDeafened ? null : stream?.getAudioTracks()[0] || null;
+    if (peer.micSender && peer.micSender.track !== track) peer.micSender.replaceTrack(track).catch(() => {});
+    const screenTrack = screenAudioFor(id);
+    if (peer.screenSender && peer.screenSender.track !== screenTrack) peer.screenSender.replaceTrack(screenTrack).catch(() => {});
+  }
+  router.refresh();
+}
+function screenAudioFor(id) { return audioPrefs.person(state.users.find(user => user.id === id)?.name || "").deafened ? null : displayAudio || null; }
 let readingStats = false;
 setInterval(async () => {
   if (readingStats) return;
@@ -82,6 +117,27 @@ socket.on("directMessage", (message) => {
 });
 let renderedServers, renderedServerId;
 $("manage-roles").onclick = () => { $("roles-error").textContent = ""; $("roles-dialog").showModal(); };
+$("manage-bans").onclick = async () => {
+  try {
+    const result = await socket.timeout(5000).emitWithAck("serverBans", null);
+    if (result.error) throw Error(result.error);
+    if (result.server !== serverId) return;
+    $("bans-list").replaceChildren(); $("bans-error").textContent = "";
+    for (const name of result.names) {
+      const row = node("div", "ban-row", name), remove = node("button", "", "Yasağı kaldır");
+      remove.onclick = async () => {
+        remove.disabled = true;
+        try {
+          const value = await socket.timeout(5000).emitWithAck("moderate", { server: result.server, name, action: "unban" });
+          if (value.error) throw Error(value.error); row.remove();
+        } catch (error) { $("bans-error").textContent = error.message; remove.disabled = false; }
+      };
+      row.append(remove); $("bans-list").append(row);
+    }
+    if (!result.names.length) $("bans-list").textContent = "Bu sunucuda yasaklı kullanıcı yok.";
+    $("bans-dialog").showModal();
+  } catch (error) { toast(error.message); }
+};
 $("close-roles").onclick = () => $("roles-dialog").close();
 $("roles-form").onsubmit = async (event) => {
   event.preventDefault(); event.submitter.disabled = true;
@@ -124,8 +180,8 @@ function node(tag, cls, text) {
 function avatar(name) {
   const el = node("div", "avatar", initials(name));
   const user = state.users.find((u) => u.name === name);
-  if (user?.avatar) {
-    const image = node("img"); image.alt = ""; image.src = user.avatar;
+  if (user?.serverAvatar || user?.avatar) {
+    const image = node("img"); image.alt = ""; image.src = user.serverAvatar || user.avatar;
     el.replaceChildren(image);
   }
   if (user?.status) el.dataset.status = user.status;
@@ -252,34 +308,17 @@ function renderFriends() {
     if (!rows.length) container.append(node("p", "empty-list", "Henüz kayıt yok."));
   }
 }
+const openPersonMenu = userMenu({ socket, username, state: () => ({ ...state, server: serverId }), social: () => socialState, preferences: audioPrefs, applyAudio, message: openDirectMessage, mention: name => { showChat(true); const input = $("message"); input.value += "@" + name + " "; input.focus(); }, socialAction, toast });
 function personName(name, text = name) {
-  const button = node("button", "person-name", text);
+  const user = state.users.find(user => user.name === name);
+  const button = node("button", "person-name", user?.nickname ? text.replace(name, user.nickname) : text);
+  button.dataset.speaker = name;
   button.setAttribute("aria-label", name + " kullanıcı işlemleri");
-  button.onclick = () => {
-    if (name === username) { $("edit-profile").click(); return; }
-    const friend = socialState.friends.some(person => person.name === name);
-    const pending = socialState.outgoing.some(person => person.name === name);
-    const incoming = socialState.incoming.some(person => person.name === name);
-    const blocked = (socialState.blocked || []).some(person => person.name === name);
-    $("person-title").textContent = name;
-    $("person-feedback").textContent = "";
-    const add = $("person-add");
-    add.textContent = blocked ? "Kullanıcı engellendi" : friend ? "Arkadaşsınız" : pending ? "İstek gönderildi" : incoming ? "İsteği kabul et" : "Arkadaş ekle";
-    add.disabled = friend || pending || blocked;
-    add.onclick = async () => {
-      add.disabled = true;
-      const result = await socialAction("friend", { action: incoming ? "accept" : "request", name }, incoming ? "Arkadaşlık isteği kabul edildi." : "Arkadaşlık isteği gönderildi.");
-      $("person-feedback").textContent = $("friend-feedback").textContent;
-      add.disabled = !!result;
-      if (result) add.textContent = incoming ? "Arkadaşsınız" : "İstek gönderildi";
-    };
-    $("person-message").hidden = !friend;
-    $("person-message").onclick = () => { $("person-dialog").close(); openDirectMessage(name); };
-    $("person-dialog").showModal();
-  };
+  button.setAttribute("aria-haspopup", "dialog");
+  button.onclick = event => openPersonMenu(name, event);
+  button.oncontextmenu = event => { event.preventDefault(); openPersonMenu(name, event); };
   return button;
 }
-$("person-close").onclick = () => $("person-dialog").close();
 socket.on("social", (value) => {
   socialState = value;
   renderFriends();
@@ -288,12 +327,14 @@ socket.on("userUpdate", (value) => {
   const user = state.users.find((u) => u.id === value.id);
   if (!user) return;
   if (typeof value.muted === "boolean") user.muted = value.muted;
+  for (const key of ["serverMuted", "serverDeafened"]) if (typeof value[key] === "boolean") user[key] = value[key];
   if (typeof value.sharing === "boolean") user.sharing = value.sharing;
   if (typeof value.avatar === "string") user.avatar = value.avatar;
   if (["online", "idle", "dnd"].includes(value.status)) user.status = value.status;
   peers.forEach((p, id) => updateScreen(p, id));
   render();
   syncPeers();
+  applyAudio();
 });
 async function saveSettings() {
   if (!me) return;
@@ -335,10 +376,10 @@ async function selectServer(id) {
     state = result.state;
     serverId = state.server;
     const channels = state.rooms;
-    voiceRoom = channels.find((r) => r.kind === "voice").id;
+    voiceRoom = channels.find((r) => r.kind === "voice" && !r.private).id;
     $("message").value = "";
     $("messages").replaceChildren();
-    joinRoom(channels.find((r) => r.kind === "text").id);
+    joinRoom(channels.find((r) => r.kind === "text" && !r.private).id);
     render();
     renderFriends();
   } catch {
@@ -426,7 +467,7 @@ socket.on("disconnect", () => {
   $("connection").textContent = "Yeniden bağlanıyor…";
   $("voice-status").textContent = "Sunucu bağlantısı kesildi.";
 });
-socket.on("closed", () => joinRoom(state.rooms.find((r) => r.server === serverId && r.kind === "text")?.id || "lounge"));
+socket.on("closed", () => joinRoom(state.rooms.find((r) => r.server === serverId && r.kind === "text" && !r.private)?.id || "lounge"));
 socket.on("serverClosed", () => selectServer("community"));
 socket.on("disconnect", (reason) => {
   if (reason === "io server disconnect") location.reload();
@@ -439,7 +480,8 @@ function selectVoice(id) {
   voiceRoom = id;
   render();
 }
-socket.on("voiceClosed", () => selectVoice(state.rooms.find((r) => r.server === serverId && r.kind === "voice")?.id || "salon"));
+socket.on("voiceClosed", () => selectVoice(state.rooms.find((r) => r.server === serverId && r.kind === "voice" && !r.private)?.id || "salon"));
+socket.on("voiceMoved", id => { selectVoice(id); joinVoice(); mobilePane("voice"); toast("Bir yönetici seni başka bir ses kanalına taşıdı."); });
 window.addEventListener("keydown", (event) => {
   if (
     event.ctrlKey &&
@@ -463,7 +505,7 @@ function joinRoom(id) {
     if (pendingHistory !== request) return;
     pendingHistory = null;
     if (error || messages?.error) return toast("Kanal yüklenemedi; tekrar seçebilirsin.");
-    if (messages === null) return joinRoom(state.rooms.find((r) => r.server === serverId && r.kind === "text")?.id || "lounge");
+    if (messages === null) return joinRoom(state.rooms.find((r) => r.server === serverId && r.kind === "text" && !r.private)?.id || "lounge");
     if (id !== room) return;
     $("messages").replaceChildren();
     if (!messages.length) {
@@ -487,6 +529,7 @@ socket.on("state", (next) => {
     else if ([...previous].some((id) => !current.has(id))) voiceCue(false);
   }
   state = { ...state, ...next };
+  applyAudio();
   if (!state.servers.some((s) => s.id === serverId)) selectServer("community");
   peers.forEach((p, id) => updateScreen(p, id));
   render();
@@ -516,6 +559,7 @@ function render() {
   const canManage = (serverId === "community" && admin) || currentServer?.owner === username;
   const canModerate = canManage || currentServer?.role === "moderator";
   $("manage-roles").hidden = !canManage || serverId === "community";
+  $("manage-bans").hidden = !canModerate || serverId === "community";
   const inviteUrl = new URL(location.origin + location.pathname);
   if (currentServer?.invite) inviteUrl.searchParams.set("invite", currentServer.invite);
   $("invite").href = inviteUrl;
@@ -538,7 +582,7 @@ function render() {
   }
   }
   if (channels.length && !channels.some((r) => r.id === voiceRoom))
-    selectVoice(channels.find((r) => r.kind === "voice").id);
+    selectVoice(channels.find((r) => r.kind === "voice" && !r.private).id);
   const current = state.rooms.find((r) => r.id === room);
   if (current) {
     $("room-title").textContent = current.name;
@@ -565,19 +609,27 @@ function render() {
       };
       heading.append(add);
     }
-    $("rooms").append(heading);
+    const categoryKey = username + ":" + serverId + ":" + kind;
+    const section = channelGroup($("rooms"), categoryKey, heading), categories = new Map();
     for (const channel of channels.filter((r) => r.kind === kind)) {
+      let container = section;
+      if (channel.category) {
+        if (!categories.has(channel.category)) categories.set(channel.category, channelGroup(section, categoryKey + ":" + channel.category, channel.category));
+        container = categories.get(channel.category);
+      }
       const row = node("div", "channel");
       const selected = channel.id === (text ? room : voiceRoom);
       const connected = !text && state.users.some((u) => u.id === me && u.voice && u.voiceRoom === channel.id);
       const button = node("button", "room" + (selected ? " active" : "") + (connected ? " voice-connected" : ""));
       button.setAttribute("aria-pressed", String(selected));
       const count = text ? textCounts.get(channel.id) || 0 : voiceMembers.get(channel.id)?.length || 0;
+      const symbol = node("span", "room-symbol", text ? "#" : ""); if (!text) symbol.append(icon("speaker"));
       button.append(
-        node("span", "room-symbol", text ? "#" : "♬"),
+        symbol,
         node("strong", "", channel.name),
         node("span", "room-count", String(count)),
       );
+      if (channel.private) { button.append(node("span", "private-badge", "Özel")); button.disabled = !canModerate; button.title = "Özel kanal · yönetim rolleri"; }
       button.onclick = () => {
         if (!text) {
           if (connected) { mobilePane("voice"); return; }
@@ -596,6 +648,11 @@ function render() {
         }
       };
       row.append(button);
+      if (canModerate) {
+        const settings = node("button", "channel-settings", "⋯"); settings.setAttribute("aria-label", channel.name + " kanal ayarları");
+        settings.onclick = () => editChannel(socket, channel, serverId); row.append(settings);
+        row.oncontextmenu = event => { event.preventDefault(); editChannel(socket, channel, serverId); };
+      }
       if (canModerate && channel.id.includes("-") && channels.filter((r) => r.kind === kind).length > 1) {
         const remove = node("button", "", "×");
         remove.title = channel.name + " kanalını sil";
@@ -607,19 +664,19 @@ function render() {
         };
         row.append(remove);
       }
-      $("rooms").append(row);
+      container.append(row);
       if (!text) {
         const participants = node("div", "channel-members");
         participants.setAttribute("role", "group");
         participants.setAttribute("aria-label", channel.name + " katılımcıları");
         for (const user of voiceMembers.get(channel.id) || []) {
-          const member = node("div", "channel-member" + (user.muted ? " is-muted" : ""));
+          const member = node("div", "channel-member" + (user.muted || user.serverMuted ? " is-muted" : ""));
           member.append(avatar(user.name), personName(user.name));
           if (user.sharing) member.append(node("span", "live-badge", "YAYINDA"));
-          if (user.muted) member.append(node("span", "muted-badge", "sessiz"));
+          if (user.muted || user.serverMuted || user.serverDeafened) member.append(node("span", "muted-badge", user.serverDeafened ? "sağır" : "sessiz"));
           participants.append(member);
         }
-        $("rooms").append(participants);
+        container.append(participants);
       }
     }
   }
@@ -791,6 +848,7 @@ function voiceControls(on) {
   );
 }
 function closePeer(id) {
+  router.remove(id);
   const peer = peers.get(id);
   if (peer) {
     peer.pc.close();
@@ -802,6 +860,7 @@ function closePeer(id) {
   }
 }
 function stopVoice(notify = true) {
+  router.stop();
   androidVoice(false);
   if (stream && notify) voiceCue(false);
   endShare();
@@ -840,7 +899,8 @@ async function joinVoice() {
         "Mikrofon için HTTPS veya localhost üzerinden açmalısın.",
       );
     const noiseEnabled = $("noise").checked;
-    const media = await createMicrophone(noiseEnabled, request.signal);
+    const media = await createMicrophone(noiseEnabled, request.signal, audioPrefs.value);
+    if (media.deviceFallback) { audioPrefs.value.inputId = ""; audioPrefs.save(); toast("Kaydedilen mikrofon bulunamadı; sistem varsayılanı kullanılıyor."); }
     if (version !== generation) {
       media.stop();
       return;
@@ -865,6 +925,7 @@ async function joinVoice() {
     $("voice-status").textContent =
       "Sese katıldın · Kulaklık kullanmanı öneririz.";
     syncPeers();
+    applyAudio();
   } catch (err) {
     if (version === generation) {
       stopVoice();
@@ -885,15 +946,13 @@ $("leave-voice").onclick = () => {
 };
 $("mute").onclick = () => {
   muted = !muted;
-  stream?.getAudioTracks().forEach((t) => (t.enabled = !muted));
-  microphone?.input.getAudioTracks().forEach((t) => (t.enabled = !muted));
+  applyAudio();
   socket.emit("muted", muted);
   $("mute").textContent = muted ? "Mikrofonu aç" : "Mikrofonu kapat";
 };
 $("deafen").onclick = () => {
   deafened = !deafened;
-  peers.forEach((p) => (p.audio.muted = deafened));
-  peers.forEach((p) => (p.screenAudio.muted = deafened || !p.watching));
+  applyAudio();
   $("deafen").textContent = deafened ? "Sesi aç" : "Sesi kapat";
 };
 function updateScreen(peer, id) {
@@ -901,7 +960,8 @@ function updateScreen(peer, id) {
   peer.card.hidden = !sharing;
   peer.video.hidden = !sharing || !peer.watching;
   peer.watch.textContent = peer.watching ? "İzlemeyi bırak" : "Yayını izle";
-  peer.screenAudio.muted = deafened || !peer.watching;
+  peer.screenAudio.muted = true;
+  router.update(id, "screen", { enabled: sharing && peer.watching });
   if (sharing && peer.watching) {
     if (peer.video.srcObject !== peer.videoStream) peer.video.srcObject = peer.videoStream || null;
     if (peer.screenAudio.srcObject !== peer.screenStream) {
@@ -920,8 +980,9 @@ async function makePeer(id) {
   const { iceServers } = await getConfig();
   if (
     !stream ||
+    state.users.find(user => user.id === me)?.serverDeafened ||
     !state.users.some(
-      (u) => u.id === id && u.voice && u.voiceRoom === voiceRoom,
+      (u) => u.id === id && u.voice && !u.serverDeafened && u.voiceRoom === voiceRoom,
     )
   )
     return null;
@@ -929,7 +990,7 @@ async function makePeer(id) {
   const pc = new RTCPeerConnection({ iceServers });
   const audio = document.createElement("audio");
   audio.autoplay = true;
-  audio.muted = deafened;
+  audio.muted = true;
   document.body.append(audio);
   const video = node("video");
   video.autoplay = true;
@@ -946,13 +1007,13 @@ async function makePeer(id) {
   const screenAudio = document.createElement("audio");
   screenAudio.className = "screen-audio";
   screenAudio.autoplay = true;
-  screenAudio.muted = deafened;
+  screenAudio.muted = true;
   document.body.append(screenAudio);
   const volumeLabel = node("label", "", "Yayın sesi");
   const volume = node("input", "screen-volume");
   volume.type = "range"; volume.min = "0"; volume.max = "100"; volume.value = "100";
   volume.setAttribute("aria-label", "Yayın sesi");
-  volume.oninput = () => { screenAudio.volume = Number(volume.value) / 100; };
+  volume.oninput = () => router.update(id, "screen", { volume: Number(volume.value) / 100 });
   volumeLabel.append(volume); card.append(volumeLabel);
   const peer = { pc, audio, video, card, watch, screenAudio, watching: true, candidates: [] };
   watch.onclick = () => {
@@ -960,12 +1021,13 @@ async function makePeer(id) {
     updateScreen(peer, id);
   };
   peers.set(id, peer);
-  stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+  const isolated = audioPrefs.person(state.users.find(user => user.id === id)?.name || "").deafened;
+  stream.getTracks().forEach((track) => peer.micSender = isolated ? pc.addTransceiver("audio", { direction: "sendrecv", streams: [stream] }).sender : pc.addTrack(track, stream));
   if (me < id) {
     peer.sender = pc.addTransceiver("video", { direction: "sendrecv" }).sender;
     peer.screenSender = pc.addTransceiver("audio", { direction: "sendrecv" }).sender;
     if (display) await peer.sender.replaceTrack(display);
-    if (displayAudio) await peer.screenSender.replaceTrack(displayAudio);
+    if (screenAudioFor(id)) await peer.screenSender.replaceTrack(screenAudioFor(id));
   }
   pc.onicecandidate = (e) => {
     if (e.candidate)
@@ -983,10 +1045,12 @@ async function makePeer(id) {
     const audios = pc.getTransceivers().filter((t) => t.receiver.track.kind === "audio");
     if (e.transceiver === audios[1]) {
       peer.screenStream = new MediaStream([e.track]);
+      router.attach(id, state.users.find(user => user.id === id)?.name || id, peer.screenStream, "screen").then(() => { if (peers.get(id) === peer) updateScreen(peer, id); else router.remove(id); }).catch(error => toast(error.message));
       updateScreen(peer, id);
       return;
     }
     audio.srcObject = new MediaStream([e.track]);
+    router.attach(id, state.users.find(user => user.id === id)?.name || id, audio.srcObject, "voice").then(() => { if (peers.get(id) === peer) applyAudio(); else router.remove(id); }).catch(error => toast(error.message));
     audio.play().catch(() => toast("Sesi başlatmak için sayfaya tıkla."));
   };
   pc.onconnectionstatechange = () => {
@@ -999,7 +1063,7 @@ async function makePeer(id) {
 async function syncPeers() {
   const self = state.users.find((u) => u.id === me);
   const others = state.users.filter(
-    (u) => u.voice && u.voiceRoom === voiceRoom && u.id !== me,
+    (u) => u.voice && !u.serverDeafened && !self?.serverDeafened && u.voiceRoom === voiceRoom && u.id !== me,
   );
   const wanted = new Set(others.map((u) => u.id));
   peers.forEach((_p, id) => {
@@ -1041,7 +1105,7 @@ socket.on("signal", async ({ from, data }) => {
         screenAudio.direction = "sendrecv";
         peer.screenSender = screenAudio.sender;
         if (display) await peer.sender.replaceTrack(display);
-        if (displayAudio) await peer.screenSender.replaceTrack(displayAudio);
+        if (screenAudioFor(from)) await peer.screenSender.replaceTrack(screenAudioFor(from));
       }
       for (const c of peer.candidates.splice(0)) await pc.addIceCandidate(c);
       if (data.description.type === "offer") {
@@ -1066,6 +1130,7 @@ document.addEventListener("click", () =>
     if (p.watching && p.screenAudio.paused && p.screenAudio.srcObject) p.screenAudio.play().catch(() => {});
   }),
 );
+document.addEventListener("click", () => router.resume().catch(() => {}));
 $("invite").onclick = async (event) => {
   event.preventDefault();
   try {
@@ -1107,9 +1172,17 @@ async function shareScreen(preferTab = false) {
   $("share-recovery").hidden = true;
   let capturing = true;
   try {
+    let media;
+    if (window.sesliAndroidScreen) {
+      const captured = await startAndroidScreen({ audio: withAudio, height, fps: Number($("fps").value) }, request.signal);
+      if (request.signal.aborted || version !== generation || !stream) { captured.stop(); return; }
+      nativeDisplayAudio = captured;
+      captured.onerror = error => { if (nativeDisplayAudio === captured) { endShare(); if (error.name !== "AbortError") toast(error.message); } };
+      media = captured.stream;
+    } else {
     if (!navigator.mediaDevices?.getDisplayMedia)
       throw Error("Bu uygulama içi tarayıcı ekran paylaşımını desteklemiyor. Bağlantıyı masaüstü Chrome veya Edge'de aç.");
-    const media = await navigator.mediaDevices.getDisplayMedia({
+    media = await navigator.mediaDevices.getDisplayMedia({
       video: {
         ...(preferTab ? { displaySurface: "browser" } : {}),
         height: { ideal: height, max: height },
@@ -1120,6 +1193,7 @@ async function shareScreen(preferTab = false) {
       systemAudio: withAudio && !preferTab && !useNativeAudio ? "include" : "exclude",
       selfBrowserSurface: "exclude",
     });
+    }
     const track = media.getVideoTracks()[0];
     if (version !== generation || !stream) {
       media.getTracks().forEach((t) => t.stop());
@@ -1140,7 +1214,7 @@ async function shareScreen(preferTab = false) {
     await Promise.all(
       [...peers.entries()].map(async ([id, p]) => {
         try {
-          await Promise.all([p.sender?.replaceTrack(track), p.screenSender?.replaceTrack(displayAudio || null)]);
+          await Promise.all([p.sender?.replaceTrack(track), p.screenSender?.replaceTrack(screenAudioFor(id))]);
         } catch (error) {
           if (p.pc.signalingState !== "closed" && peers.get(id) === p) throw error;
         }
@@ -1156,9 +1230,9 @@ async function shareScreen(preferTab = false) {
       " × " +
       settings.height +
       " · " +
-      Math.round(settings.frameRate || 0) +
+      Math.round(settings.frameRate || Number($("fps").value)) +
       " FPS · " + (displayAudio ? "Sesli yayın" : "Sessiz yayın");
-    if (withAudio && !displayAudio) toast("Tarayıcı ses vermedi. Ses paylaşımını açarak yeniden dene; yayın şu an sessiz.");
+    if (withAudio && !displayAudio) toast(window.sesliAndroidScreen ? "Ekran sesi Android 10 ve üzerinde kullanılabilir. Yayın şu an sessiz." : "Tarayıcı ses vermedi. Ses paylaşımını açarak yeniden dene; yayın şu an sessiz.");
   } catch (error) {
     if (version !== generation) return;
     endShare();

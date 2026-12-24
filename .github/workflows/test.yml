@@ -40,7 +40,7 @@ jobs:
           java-version: 17
           cache: gradle
           cache-dependency-path: clients/android/*.gradle*
-      - run: ./clients/android/gradlew -p clients/android assembleDebug --no-daemon --max-workers=2
+      - run: ./clients/android/gradlew -p clients/android assembleDebug assembleDebugAndroidTest --no-daemon --max-workers=2
   windows:
     needs: test
     runs-on: windows-latest

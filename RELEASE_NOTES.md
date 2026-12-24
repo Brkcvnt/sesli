@@ -1,12 +1,13 @@
-# Sesli 0.4.1
+# Sesli 0.5.0
 
-- Mobilde Sunucular, Sohbet, Ses ve Üyeler sekmeleri; yalnızca seçili panel kayar, mesaj alanı ve alt gezinme ekranda kalır.
-- Android'de sistem çubukları, ekran çentiği ve klavye boşluğu kök yerleşimde hesaplanır. Geri tuşu önce açık pencereyi kapatır, ardından sohbet görünümüne döner.
-- Kullanıcı adına dokunarak arkadaşlık isteği gönderme/kabul etme; mevcut arkadaşlara özel mesaj açma.
-- Üye rolü formunda hizalı, etiketli ve tam genişlikte alanlar.
-- Ayrı giriş/kayıt sekmeleri, görünür alan etiketleri, daha okunaklı yer tutucular ve indirme bağlantısı.
-- İndirme sayfasında cihaza uygun platform kartı, Windows ARM64 ikincil düğmesi ve dar ekranda taşmayan yerleşim.
+- Yeni amblem tüm web, Windows, Linux, Flatpak ve Android ikonlarına uygulandı. Hakkında ve indirme sayfasında **Geliştiren: Brkcvnt · Tasarım: Xantheos** künyesi yer alır.
+- Antrasit yüzeyler, sade pembe vurgu, düzenli boşluklar, okunabilir alanlar ve hareket azaltma desteğiyle koyu arayüz yenilendi.
+- Kullanıcıya tıklama/sağ tık menüsünde profil, bahsetme, arkadaşlık, özel mesaj, engelleme ve kalıcı kişisel %0–%200 ses ayarı. Özel mesaj için kabul edilmiş arkadaşlık gerekir. Yerel sağırlaştırma yalnızca o kişiyle sesini iki yönde kapatır.
+- Sunucu sahibi ve uygun moderasyon rolleri için rol yönetimi, başka ses odasına taşıma, sunucuda susturma/sağırlaştırma, sunucuya özel görünen ad/avatar, atma ve yasaklama. Yetki ve rol hiyerarşisi sunucuda doğrulanır; yasaklı hesap davetle geri giremez. Yönetim panelinden yasak kaldırılabilir.
+- Ses ayarlarında mikrofon ve desteklenen ortamlarda çıkış cihazı seçimi, giriş/çıkış kazancı ve mikrofon seviye testi. Tercihler hesap ve cihaz bazında saklanır; cihaz değişimleri izlenir. Test kapatılınca mikrofon bırakılır.
+- Kalıcı açılır/kapanır kategoriler, kilitli yönetim kanalları ve gerçek ses seviyesine bağlı konuşma göstergesi. Özel kanalların mesaj ve dosya erişimi de sunucuda denetlenir.
+- Android ekran yakalama artık MediaProjection izni ve bildirimli foreground hizmeti kullanır. Yerel WebRTC görüntüyü WebView'a aktarır; yayın mevcut P2P bağlantılarıyla izleyicilere iletilir. **720p/1080p ve 30/60 FPS** seçilebilir. Ekran sesi Android 10+ AudioPlaybackCapture ile, yakalamaya izin veren oyun/medya uygulamalarından alınır; Sesli'nin kendi görüşme sesi hariç tutulur.
 
-18 tarayıcı testi ve Android derlemesiyle doğrulandı. Fiziksel Android cihazında durum çubuğu, klavye ve geri hareketi ayrıca kontrol edilmeli. Windows kurucusu yayıncı sertifikasıyla imzalı değildir. Linux ve Android'de ekranla sistem sesi gönderimi bu sürümde desteklenmez.
+Android 15 emülatöründe gerçek ekran izni, arka planda görüntü aktarımı, başka uygulama sesi, eşzamanlı mikrofon, 30/60 FPS ayarı, sessiz yayın ve sistemden durdurma doğrulandı. Tarayıcı testleri gerçek WebRTC aktarmasını, ses kazancını, kişisel tercihleri ve mobil yerleşimi kapsar; sunucu testleri yetki atlatma, özel kanal ve sunucu izolasyonunu denetler.
 
-Android APK mevcut kalıcı anahtarla imzalanır. Eski 0.3.x istemcilerini uygulama içi güncelleme özelliğini edinmek için bir kez yeni paketle kurmalısın.
+Gerçek FPS cihaz ve ağ kapasitesine bağlıdır. Android 8/9 ekranı sessiz paylaşır; korumalı içerik ve sesi yakalamaya izin vermeyen uygulamalar desteklenmez. Fiziksel telefon/Bluetooth ve farklı ağlarda ayrıca kontrol gerekir. Linux sistem sesi gönderimi bu sürümün kapsamına dahil değildir. Windows kurucusu Authenticode imzalı değildir; APK kalıcı anahtarla, Flatpak deposu mevcut GPG anahtarıyla imzalanır. Paket özetleri SHA256SUMS.txt dosyasındadır.

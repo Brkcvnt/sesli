@@ -30,9 +30,21 @@ public class Main extends Activity {
     ValueCallback<Uri[]> fileCallback;
     ProgressBar progress;
     TextView errorView;
+    ScreenService screen;
+    String screenRequest;
+    boolean screenAudio;
+    int screenHeight,screenFps;
+    final android.content.ServiceConnection screenConnection=new android.content.ServiceConnection(){
+        public void onServiceConnected(android.content.ComponentName name,android.os.IBinder binder){
+            screen=((ScreenService.LocalBinder)binder).service();
+            screen.sink=value->{if(nativePort!=null && isTrusted(web.getUrl()))nativePort.postMessage(new WebMessage(value.toString()));};
+        }
+        public void onServiceDisconnected(android.content.ComponentName name){screen=null;screenRequest=null;nativeError("Android ekran hizmeti kapandı.");}
+    };
     public void onCreate(Bundle state){
         super.onCreate(state);
         updater=new Updater(this);
+        bindService(new Intent(this,ScreenService.class),screenConnection,BIND_AUTO_CREATE);
         audio=(AudioManager)getSystemService(AUDIO_SERVICE);
         previousAudioMode=audio.getMode();
         web=new WebView(this);
@@ -60,6 +72,7 @@ public class Main extends Activity {
         if(Build.VERSION.SDK_INT>=33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::handleBack);
         web.setWebViewClient(new WebViewClient(){
             public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){
+                stopScreen();
                 setVoice(false);
                 if(nativePort!=null){nativePort.close();nativePort=null;}
             }
@@ -70,12 +83,13 @@ public class Main extends Activity {
                     public void onMessage(WebMessagePort port,WebMessage message){
                         if(port!=nativePort || !isTrusted(web.getUrl()))return;
                         String command=message.getData();
+                        if(command!=null && command.startsWith("{") && command.length()<100000){screenCommand(command);return;}
                         if("voice-off".equals(command))setVoice(false);
                         else if("voice-on".equals(command))setVoice(true);
                         else if("audio-route".equals(command) && visible)chooseRoute();
                         else if("install-update".equals(command) && visible)updater.install();
                         else if("client-info".equals(command)){
-                            try {nativePort.postMessage(new WebMessage(new org.json.JSONObject().put("type","client-info").put("version",updater.version()).toString()));}
+                            try {nativePort.postMessage(new WebMessage(new org.json.JSONObject().put("type","client-info").put("version",updater.version()).put("screen",true).toString()));}
                             catch(Exception ignored){}
                         }
                     }
@@ -137,6 +151,15 @@ public class Main extends Activity {
     protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
         updater.returned(requestCode);
+        if(requestCode==5){
+            String id=screenRequest;
+            if(id==null)return;
+            if(resultCode!=RESULT_OK || data==null || !voice || !isTrusted(web.getUrl()) || screen==null){
+                screenMessage(id,"screen-ended","Ekran paylaşımı iptal edildi.");screenRequest=null;return;
+            }
+            try {startForegroundService(new Intent(this,ScreenService.class).putExtra("id",id).putExtra("audio",screenAudio).putExtra("height",screenHeight).putExtra("fps",screenFps).putExtra("consent",data));}
+            catch(RuntimeException error){screenMessage(id,"screen-error","Android ekran hizmeti başlatılamadı.");screenRequest=null;}
+        }
         if(requestCode==2 && fileCallback!=null){
             Uri uri=resultCode==RESULT_OK && data!=null?data.getData():null;
             fileCallback.onReceiveValue(uri!=null && "content".equals(uri.getScheme())?new Uri[]{uri}:null);fileCallback=null;
@@ -156,6 +179,35 @@ public class Main extends Activity {
     void nativeError(String message){
         if(nativePort!=null)nativePort.postMessage(new WebMessage(message));
     }
+    void screenMessage(String id,String type,String message){
+        if(nativePort==null)return;
+        try{nativePort.postMessage(new WebMessage(new org.json.JSONObject().put("id",id).put("type",type).put("message",message).toString()));}catch(Exception ignored){}
+    }
+    void stopScreen(){
+        screenRequest=null;
+        if(screen!=null)screen.finish("screen-ended","");
+    }
+    void screenCommand(String command){
+        try{
+            org.json.JSONObject value=new org.json.JSONObject(command);
+            String id=value.optString("id"),type=value.optString("type");
+            if(!id.matches("[a-fA-F0-9-]{36}"))return;
+            if("screen-start".equals(type)){
+                if(!visible || !voice || screen==null || screenRequest!=null){screenMessage(id,"screen-error","Ekran paylaşımı için görüşmeye katıl ve uygulamayı öne getir.");return;}
+                screenAudio=value.optBoolean("audio",false);
+                screenHeight=value.optInt("height",720);screenFps=value.optInt("fps",30);
+                if((screenHeight!=720 && screenHeight!=1080) || (screenFps!=30 && screenFps!=60)){screenMessage(id,"screen-error","Geçersiz yayın kalitesi veya FPS.");return;}
+                if(screenAudio && checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){screenMessage(id,"screen-error","Ekran sesi için mikrofon izni gerekli.");return;}
+                screenRequest=id;
+                try{startActivityForResult(getSystemService(android.media.projection.MediaProjectionManager.class).createScreenCaptureIntent(),5);}
+                catch(RuntimeException error){screenRequest=null;screenMessage(id,"screen-error","Android ekran izni açılamadı.");}
+            }else if(id.equals(screenRequest)){
+                if("screen-stop".equals(type))stopScreen();
+                else if(screen!=null && "screen-answer".equals(type) && value.optString("sdp").length()<=64000)screen.answer(id,value.optString("sdp"));
+                else if(screen!=null && ("screen-alive".equals(type) || "screen-audio-ack".equals(type)))screen.acknowledge(id,"screen-audio-ack".equals(type));
+            }
+        }catch(org.json.JSONException ignored){}
+    }
     void setVoice(boolean on){
         if(on==voice)return;
         if(on && (!visible || checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)){
@@ -169,6 +221,7 @@ public class Main extends Activity {
                 if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
                     requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},4);
             } else {
+                stopScreen();
                 stopService(new Intent(this,CallService.class));voice=false;
                 if(Build.VERSION.SDK_INT>=31)audio.clearCommunicationDevice();
                 else {audio.stopBluetoothSco();audio.setSpeakerphoneOn(false);}
@@ -209,6 +262,9 @@ public class Main extends Activity {
     protected void onResume(){super.onResume();visible=true;if(web!=null)web.onResume();}
     protected void onDestroy(){
         updater.close();
+        stopScreen();
+        if(screen!=null)screen.sink=null;
+        unbindService(screenConnection);
         setVoice(false);
         if(nativePort!=null){nativePort.close();nativePort=null;}
         if(fileCallback!=null){fileCallback.onReceiveValue(null);fileCallback=null;}

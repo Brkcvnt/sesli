@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { on } from "./limits.js";
 
-export async function friends(io, db, users, publishServers) {
+export async function friends(io, db, users, publishServers, banned) {
   await db.exec(`CREATE TABLE IF NOT EXISTS friendships(
     sender TEXT REFERENCES accounts(name) ON DELETE CASCADE,
     recipient TEXT REFERENCES accounts(name) ON DELETE CASCADE,
@@ -278,6 +278,7 @@ export async function friends(io, db, users, publishServers) {
         .get(request.id, self);
       if (!invite)
         return ack({ error: "Davet bulunamadı veya sunucu silinmiş." });
+      if (request.accept && await banned(invite.server, self)) return ack({ error: "Bu sunucuya erişimin yasaklandı." });
       try {
         await db.transaction(async () => {
           if (request.accept)

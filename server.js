@@ -1,6 +1,7 @@
 import { accounts, trustedOrigin } from "./accounts.js";
 import { friends } from "./friends.js";
 import { profiles } from "./profiles.js";
+import { moderation } from "./moderation.js";
 import { iceProvider } from "./turn.js";
 import { releaseProvider } from "./updates.js";
 import { on } from "./limits.js";
@@ -85,6 +86,8 @@ export async function createApp(
         "INSERT INTO rooms(id,name,kind,server) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
       )
       .run(room.id, room.name, room.kind, room.server);
+  for (const [column, definition] of [["category", "TEXT NOT NULL DEFAULT ''"], ["private", "BIGINT NOT NULL DEFAULT 0"]])
+    if (!(await db.columns("rooms")).includes(column)) await db.exec(`ALTER TABLE rooms ADD COLUMN ${column} ${definition}`);
   const rooms = await db.prepare("SELECT * FROM rooms").all();
   await db.exec(`CREATE INDEX IF NOT EXISTS room_server ON rooms(server);
     CREATE INDEX IF NOT EXISTS member_name ON server_members(name);
@@ -159,18 +162,19 @@ export async function createApp(
       },
     }),
   );
-  const snapshot = (id) => ({
+  let moderationTools;
+  const snapshot = async (id) => ({
     server: id,
     rooms: rooms.filter((r) => r.server === id),
-    users: [...users.values()].filter((u) => u.server === id),
+    users: (await Promise.all([...users.values()].filter((u) => u.server === id).map(user => moderationTools.decorate(user)))).filter(user => user.server === id).map(user => ({ ...user })),
   });
   const pendingStates = new Set();
   const publish = (id) => {
     if (pendingStates.has(id)) return;
     pendingStates.add(id);
-    queueMicrotask(() => {
+    queueMicrotask(async () => {
       pendingStates.delete(id);
-      io.to("server:" + id).emit("state", snapshot(id));
+      try { io.to("server:" + id).emit("state", await snapshot(id)); } catch { console.error("Sunucu durumu gönderilemedi."); }
     });
   };
   const serverList = async (name) =>
@@ -178,16 +182,17 @@ export async function createApp(
       .prepare(
         `SELECT s.*,
     COALESCE((SELECT role FROM server_roles WHERE server=s.id AND name=?),'member') AS role FROM servers s
-    WHERE s.id='community' OR EXISTS(SELECT 1 FROM server_members m WHERE m.server=s.id AND m.name=?)`,
+    WHERE (s.id='community' OR EXISTS(SELECT 1 FROM server_members m WHERE m.server=s.id AND m.name=?))
+    AND NOT EXISTS(SELECT 1 FROM server_bans b WHERE b.server=s.id AND b.name=?)`,
       )
-      .all(name, name);
+      .all(name, name, name);
   const publishServers = async (name) =>
     io.to("account:" + name).emit("servers", await serverList(name));
   const isMember = async (id, name) =>
-    id === "community" ||
+    !(await moderationTools.banned(id, name)) && (id === "community" ||
     !!(await db
       .prepare("SELECT 1 FROM server_members WHERE server=? AND name=?")
-      .get(id, name));
+      .get(id, name)));
   app.get("/api/attachment/:id", async (req, res) => {
     const name = app.locals.identity(req);
     const file = await db
@@ -195,7 +200,8 @@ export async function createApp(
         `SELECT a.*,r.server FROM attachments a JOIN messages m ON m.id=a.message JOIN rooms r ON r.id=m.room WHERE a.message=?`,
       )
       .get(req.params.id);
-    if (!name || !file || !(await isMember(file.server, name)))
+    const attachmentRoom = file && await db.prepare("SELECT r.* FROM rooms r JOIN messages m ON m.room=r.id WHERE m.id=?").get(req.params.id);
+    if (!name || !file || !(await isMember(file.server, name)) || (attachmentRoom?.private && !await canModerate(file.server, name)))
       return res.sendStatus(404);
     res.set("Cache-Control", "private, no-store");
     res.type(file.mime);
@@ -225,7 +231,7 @@ export async function createApp(
       const room = rooms.find(
         (r) => r.id === req.params.room && r.kind === "text",
       );
-      if (!room || !(await isMember(room.server, name)))
+      if (!room || !(await isMember(room.server, name)) || (room.private && !await canModerate(room.server, name)))
         return res.sendStatus(404);
       if (!Buffer.isBuffer(req.body) || !req.body.length)
         return res.status(400).json({ error: "Boş dosya gönderilemez." });
@@ -299,12 +305,14 @@ export async function createApp(
     !!(await db
       .prepare("SELECT 1 FROM server_roles WHERE server=? AND name=?")
       .get(id, name));
-  const social = await friends(io, db, users, publishServers);
+  moderationTools = await moderation(io, db, users, { rooms, publish, publishServers, canManage, canModerate });
+  const social = await friends(io, db, users, publishServers, moderationTools.banned);
   io.on("connection", (socket) => {
     let lastMessage = 0;
     on(socket, "serverRole", async (request, ack) => {
       const user = users.get(socket.id);
       if (!user || typeof ack !== "function") return;
+      if (request?.server !== undefined && request.server !== user.server) return ack({ error: "Sunucu değişti. Menüyü yeniden aç." });
       if (
         user.server === "community" ||
         !(await canManage(user.server, user.name)) ||
@@ -330,6 +338,15 @@ export async function createApp(
           )
           .run(user.server, name);
       await publishServers(name);
+      for (const target of users.values()) if (target.server === user.server && target.name === name) {
+        const current = rooms.find(room => room.id === target.room), voice = rooms.find(room => room.id === target.voiceRoom);
+        if (request.role === "member" && (current?.private || voice?.private)) {
+          if (target.room) io.sockets.sockets.get(target.id)?.leave(target.room);
+          Object.assign(target, { room: null, voice: false, voiceRoom: null, sharing: false });
+          io.to(target.id).emit("closed"); io.to(target.id).emit("voiceClosed");
+        }
+      }
+      publish(user.server);
       ack({});
     });
     on(socket, "register", async (_, ack) => {
@@ -353,7 +370,7 @@ export async function createApp(
           admin: !!(await db
             .prepare("SELECT 1 FROM admins WHERE name=?")
             .get(name)),
-          state: { ...snapshot("community"), servers: await serverList(name) },
+          state: { ...await snapshot("community"), servers: await serverList(name) },
           settings: await settings(name),
           social: await social.connected(socket),
         });
@@ -387,7 +404,7 @@ export async function createApp(
         )
         .run(socket.data.name, id);
       ack({
-        state: { ...snapshot(id), servers: await serverList(socket.data.name) },
+        state: { ...await snapshot(id), servers: await serverList(socket.data.name) },
       });
       if (previous !== id) publish(previous);
       publish(id);
@@ -398,7 +415,7 @@ export async function createApp(
         typeof invite === "string" &&
         invite.length <= 128 &&
         (await db.prepare("SELECT id FROM servers WHERE invite=?").get(invite));
-      if (!target)
+      if (!target || await moderationTools.banned(target.id, socket.data.name))
         return ack({
           error: "Davet bağlantısı geçersiz veya sunucu silinmiş.",
         });
@@ -615,7 +632,7 @@ export async function createApp(
         await db
           .prepare("INSERT INTO rooms(id,name,kind,server) VALUES(?,?,?,?)")
           .run(id, name, request.kind, serverId);
-        rooms.push({ id, name, kind: request.kind, server: serverId });
+        rooms.push({ id, name, kind: request.kind, server: serverId, category: "", private: 0 });
       } else if (
         rooms.some(
           (r) =>
@@ -664,7 +681,7 @@ export async function createApp(
       const target = rooms.find(
         (r) => r.id === room && r.kind === "text" && r.server === user.server,
       );
-      if (!target) return typeof ack === "function" && ack(null);
+      if (!target || (target.private && !await canModerate(user.server, user.name))) return typeof ack === "function" && ack(null);
       if (user.room) socket.leave(user.room);
       user.server = target.server;
       user.room = room;
@@ -782,9 +799,12 @@ export async function createApp(
       });
       ack({});
     });
-    on(socket, "voice", (enabled, ack) => {
+    on(socket, "voice", async (enabled, ack) => {
       const user = users.get(socket.id);
       if (!user?.room) return;
+      await moderationTools.decorate(user);
+      const target = rooms.find(room => room.id === enabled && room.server === user.server);
+      if (enabled && target?.private && !await canModerate(user.server, user.name)) return typeof ack === "function" && ack({ error: "Bu özel ses kanalına erişimin yok." });
       if (
         enabled !== false &&
         !rooms.some(
@@ -836,7 +856,7 @@ export async function createApp(
       if (!payload || typeof payload.to !== "string") return;
       const a = users.get(socket.id),
         b = users.get(payload.to);
-      if (a?.voice && b?.voice && a.voiceRoom === b.voiceRoom)
+      if (a?.voice && b?.voice && !a.serverDeafened && !b.serverDeafened && a.server === b.server && a.voiceRoom === b.voiceRoom)
         io.to(b.id).emit("signal", { from: a.id, data: payload.data });
     });
     on(socket, "disconnect", () => {

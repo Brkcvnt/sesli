@@ -1,5 +1,17 @@
 # Sesli
 
+## 0.5.0 arayüz ve ses kontrolleri
+
+Geliştiren: **Brkcvnt** · Tasarım: **Xantheos**. Yeni logo tüm paketlerde kullanılır; künye uygulamanın **Ayarlar → Hakkında** bölümündedir.
+
+Kullanıcıya tıklayarak veya sağ tıklayarak profil, bahsetme, arkadaşlık ve kişisel ses menüsü açılır. Ses seviyesi %0–%200 aralığındadır; yerel susturma ve iki yönlü yerel sağırlaştırma başka katılımcıları etkilemez. Bu tercihler ve giriş/çıkış cihazları `sesli:audio:<hesap>` altında yalnızca o cihazda saklanır. Mikrofon testi hoparlöre ses vermez; kapatılınca yakalamayı bırakır. Çıkış seçimi `setSinkId` desteğine bağlıdır; Android’in görüşme içi ses çıkışı seçicisi de korunur.
+
+Sunucu sahibi ve moderatörlerin menüsü sunucu tarafında doğrulanır; moderatör kurucuyu veya başka bir moderatörü yönetemez. Rol atama kurucuya aittir. Sunucu profili, susturma/sağırlaştırma ve yasaklar `server_profiles` / `server_bans` tablolarında o sunucuya özel saklanır. Kategori ve özel kanal ayarları kanal menüsündedir; özel kanallara yalnızca yönetim rolleri erişir. Her sunucuda herkese açık en az bir metin ve ses kanalı kalır.
+
+Android ekran aktarımı için `io.github.webrtc-sdk:android:150.7871.10` kullanılır. Video, GPU yüzeyi ve yerel WebRTC bağlantısıyla WebView'a gelir; kare başına resim/Base64 dönüşümü yapılmaz. Aynı telefondaki bu bağlantı STUN/TURN kullanmaz; uzaktaki katılımcılara aktarım mevcut WebRTC/ICE yapılandırmasıyla yapılır. Ekran sesi 48 kHz stereo AudioPlaybackCapture ile alınır, kendi uygulama UID’si hariç tutulur. Görüntü/izin/bağlantı kapanınca yayın ve ses kaynakları bırakılır. WebRTC ve üçüncü taraf lisansları APK içinde `WEBRTC-NOTICES.md` ve webde `/licenses/WEBRTC-NOTICES.txt` dosyasındadır.
+
+Gerçek Android entegrasyon testi: İngilizce Android 15 emülatörü açıkken `./clients/android/test.ps1`. Test normal sistem izin penceresinden geçer; ayrı test uygulamasının görüntü/sesini WebView akışında doğrular, mikrofonun aynı anda canlı kalmasını, sessiz yayını ve sistemden durdurmayı kontrol eder. Bu test fiziksel cihazın gerçek 30/60 FPS performansını veya Bluetooth aygıtlarını doğrulamaz.
+
 MIT lisanslı Türkçe sesli sohbet uygulaması. Metin kanallarında gezerken ses ve ekran paylaşımı devam eder. Uygulama odaktayken Ctrl+M mikrofonu açar veya kapatır. Yöneticiler + ile kanal oluşturur, × ile özel kanalları siler. Eski odalar metin kanalına dönüşür.
 
 Her hesap soldaki + ile sunucu oluşturabilir; bir hesap en fazla 100 sunucu oluşturabilir. Sunucu listesi hesaba özeldir: yalnızca sahip olunan veya davetle katılınan sunucular görünür. Davet et bağlantısı o sunucuya katılım bağlantısını kopyalar. Sunucu sahibi kanalları yönetebilir ve başlıktaki × ile sunucuyu kanallarıyla birlikte kalıcı silebilir. Genel yöneticilik başka hesapların kişisel sunucularına erişim vermez. Ortak başlangıç alanı Sesli Topluluğu silinmez; her sunucuda en az bir metin ve bir ses kanalı kalır. Sunucu değiştirirken ses ve ekran paylaşımı kapanır.
@@ -34,7 +46,7 @@ GitHub Actions üzerinde Node.js ile npm ci, npm test ve npm run test:e2e çalı
 
 Sunucu üyeleri “Sunucudan ayrıl” ile üyeliğini sonlandırabilir. Sunucu sahibi sunucusunu silebilir; ortak başlangıç alanından ayrılınmaz. Arayüz yerel Inter yazı tipini kullanır. Katılımcı değişikliklerinde arkadaş ve sunucu listeleri yeniden oluşturulmaz.
 
-Windows derlemesi: .NET 9 SDK ile `./clients/windows/build.ps1`; ARM64 için `-Runtime win-arm64` eklenir. ARM64 paketi ayrı `Sesli-Kurulum-ARM64.exe` dosyasıdır; ARM64 donanımında ses yakalama ayrıca doğrulanmalıdır. Linux paketi: Python 3 ile `python clients/linux/build.py`. Linux istemcisi kendi Electron çalışma ortamını taşır; Debian/Ubuntu için .deb, CachyOS/Arch ve diğer dağıtımlar için Flatpak hazırlanır. Ekran yakalama masaüstü portalına bağlıdır; Linux sistem sesi gönderimi desteklenmez. Android derlemesi: JDK ve Android SDK ile `./clients/android/build.ps1`. İmza anahtarı ve parolası depoya girmez; varsayılan özel konum `%USERPROFILE%/.sesli/android-signing/` dizinidir. Anahtarın güvenli yedeğini saklayın; sonraki APK güncellemeleri aynı anahtarı gerektirir. Yeni 0.2 imzası nedeniyle eski APK önce kaldırılabilir. Android WebView ekran/sistem sesi göndermez; sesli sohbet ve yayın izleme desteklenir.
+Windows derlemesi: .NET 9 SDK ile `./clients/windows/build.ps1`; ARM64 için `-Runtime win-arm64` eklenir. ARM64 paketi ayrı `Sesli-Kurulum-ARM64.exe` dosyasıdır; ARM64 donanımında ses yakalama ayrıca doğrulanmalıdır. Linux paketi: Python 3 ile `python clients/linux/build.py`. Linux istemcisi kendi Electron çalışma ortamını taşır; Debian/Ubuntu için .deb, CachyOS/Arch ve diğer dağıtımlar için Flatpak hazırlanır. Ekran yakalama masaüstü portalına bağlıdır; Linux sistem sesi gönderimi desteklenmez. Android derlemesi: JDK ve Android SDK ile `./clients/android/build.ps1`. İmza anahtarı ve parolası depoya girmez; varsayılan özel konum `%USERPROFILE%/.sesli/android-signing/` dizinidir. Anahtarın güvenli yedeğini saklayın; sonraki APK güncellemeleri aynı anahtarı gerektirir. Yeni 0.2 imzası nedeniyle eski APK önce kaldırılabilir. Android istemcisi MediaProjection ve yerel WebRTC ile ekranını 720p/1080p ve 30/60 FPS hedefiyle paylaşır. Android 10+ AudioPlaybackCapture, yakalamaya izin veren oyun/medya uygulamalarının sesini iletir; kendi görüşme sesi hariç tutulur. Android 8/9 ekranı sessiz paylaşır. Korumalı içerik ve yakalamayı kapatan uygulamalar desteklenmez. Bildirimden veya Android ekran paylaşımı göstergesinden yayın durdurulabilir. Fiziksel cihazda gerçek FPS ve Bluetooth ayrıca kontrol edilmelidir.
 
 `main` dalındaki testler geçince GitHub Actions Windows ve Linux paketlerini derler, imzalı Android paketini doğrular ve paket sürümü için GitHub Release oluşturur. Paketler `https://sesli-brkcvnt.onrender.com/` servisine bağlanır. Sürümün cihaz üzerinde ses paylaşımı, Linux ve Android kontrolleri ayrıca yapılmalıdır.
 
@@ -53,7 +65,7 @@ Android artık Gradle 8.13 / AGP 8.13.2 / JDK 17 ve SDK 35 ile derlenir. `client
 Android görüşme sırasında mikrofon foreground hizmeti ve bildirim kullanır. Ses ve yayın ayarlarındaki Ses çıkışını seç düğmesi Android 12+ iletişim aygıtlarını listeler; Bluetooth izni yalnızca bu seçimde istenir. Gerçek cihazda arka plan ve Bluetooth testi gerekir. Windows donanım kontrolü için Sesli.exe --media-self-test çalıştırılır; bir saniye mikrofon ve üç saniye sistem sesi okunur, ses saklanmaz. Sistem sesi ölçümünde başka uygulamada ses çalmalıdır.
 
 
-## Uygulama içi güncellemeler (0.4.0 taslağı)
+## Uygulama içi güncellemeler
 
 Yeni istemci açılışta kararlı sürümü kontrol eder; soldaki Güncellemeleri kontrol et düğmesi manuel kontrol sağlar. Web arayüzü sunucudan güncellenir. Eski 0.3.x istemcisini bu özelliği edinmek için bir kez yeni istemciyle değiştirmek gerekir.
 
@@ -61,4 +73,4 @@ Yeni istemci açılışta kararlı sürümü kontrol eder; soldaki Güncellemele
 
 Linux .deb istemcisi doğrulanan paketi PackageKit'e verir; sistem kurulum onayı gerekebilir. Flatpak, ana makinede komut çalıştırmadan kendi UpdateMonitor portalı üzerinden güncellenir. CachyOS yönergeleri clients/linux/CACHYOS.md dosyasındadır.
 
-Yayın öncesi: kalıcı GPG imza anahtarı FLATPAK_GPG_PRIVATE_KEY (ASCII armor) ve tam parmak izi FLATPAK_GPG_KEY_ID olarak Actions secrets içine kaydedilmeli; GitHub Pages kaynağı GitHub Actions olmalıdır. Yayın iş akışı imzalı Flatpak deposunu https://brkcvnt.github.io/sesli/flatpak adresine koyar, yayıncı anahtarını içeren Sesli.flatpakref ve aynı anahtarı içeren bundle üretir. Anahtar yoksa yayın durur. PR derlemeleri özel üretim anahtarı kullanmaz; geçici anahtarla imzalama/okuma ve sahte D-Bus servisiyle portal durumları test edilir. Bu taslak ana dala alınmadan önce yeni sürüm veya canlı dağıtım yapılmaz.
+Yayın öncesi: kalıcı GPG imza anahtarı FLATPAK_GPG_PRIVATE_KEY (ASCII armor) ve tam parmak izi FLATPAK_GPG_KEY_ID olarak Actions secrets içine kaydedilmeli; GitHub Pages kaynağı GitHub Actions olmalıdır. Yayın iş akışı imzalı Flatpak deposunu https://brkcvnt.github.io/sesli/flatpak adresine koyar, yayıncı anahtarını içeren Sesli.flatpakref ve aynı anahtarı içeren bundle üretir. Anahtar yoksa yayın durur. PR derlemeleri özel üretim anahtarı kullanmaz; geçici anahtarla imzalama/okuma ve sahte D-Bus servisiyle portal durumları test edilir.
