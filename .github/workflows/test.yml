@@ -2,6 +2,7 @@ name: Test
 on:
   push:
     branches: [main]
+    paths-ignore: ['site/**', 'test/site.test.js', '.github/workflows/site.yml']
   pull_request:
 jobs:
   test:
