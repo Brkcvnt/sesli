@@ -88,6 +88,7 @@
           <button id="share" hidden>Ekran paylaş</button>
           <button id="leave-voice" class="danger" hidden>Ayrıl</button>
         </div>
+        <button id="android-route" class="audio-route" hidden>Hoparlör / ses çıkışı</button>
         <label class="share-sound"><input id="share-audio" type="checkbox"> Ekran sesini de paylaş</label>
         <p id="share-audio-note" class="share-hint">Ses için paylaşım penceresindeki ses paylaşımını da aç.</p>
         <details class="audio-settings">
@@ -96,7 +97,6 @@
           <label>Yayın FPS <select id="fps" aria-label="Yayın FPS"><option value="30">30 FPS</option><option value="60" selected>60 FPS</option></select></label>
           <hr><label><input type="checkbox" checked id="noise"> Gürültü engelleme</label>
           <p id="noise-status" role="status">Ses bağlantısında etkinleşir.</p>
-          <button id="android-route" hidden>Ses çıkışını seç</button>
         </details>
         <div id="screens"></div>
         <div id="voice-status" aria-live="polite"></div>

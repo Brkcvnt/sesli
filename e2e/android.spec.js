@@ -20,6 +20,7 @@ test("Android görüşme kanalı durumu, çıkış ve hata iletisi", async ({ pa
     return { messages, error, visible: !document.getElementById("android-route").hidden };
   });
   expect(result).toEqual({ messages: ["voice-on", "client-info", "audio-route", "voice-off"], error: "Aygıt seçilemedi.", visible: true });
+  expect(await page.locator("#android-route").evaluate(button => !button.closest("details"))).toBe(true);
 });
 
 test("Android ekran köprüsü görüntü ve PCM sesi üretir; iptal kaynakları kapatır", async ({ page }) => {

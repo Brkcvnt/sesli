@@ -549,6 +549,7 @@ function render() {
   if (ownProfile) {
     $("my-avatar").replaceChildren(...avatar(ownProfile.name).childNodes);
     $("my-avatar").dataset.status = ownProfile.status;
+    if (socket.connected) $("connection").textContent = ({ online: "Çevrimiçi", idle: "Boşta", dnd: "Rahatsız etmeyin" }[ownProfile.status]) || "Çevrimiçi";
   }
   const channels = state.rooms.filter((r) => r.server === serverId);
   const online = state.users.filter((u) => u.server === serverId);
@@ -1246,9 +1247,7 @@ async function shareScreen(preferTab = false) {
     const settings = track.getSettings();
     $("voice-status").textContent =
       "Yakalama · " +
-      settings.width +
-      " × " +
-      settings.height +
+      (settings.width && settings.height ? settings.width + " × " + settings.height : "Android ekranı") +
       " · " +
       Math.round(settings.frameRate || Number($("fps").value)) +
       " FPS · " + (displayAudio ? "Sesli yayın" : "Sessiz yayın");

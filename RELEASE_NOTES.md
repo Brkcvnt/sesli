@@ -1,4 +1,13 @@
-# Sesli 0.5.0
+# Sesli 0.5.1
+
+- Android ekran izninden dönüldüğünde güncelleyicinin yanlışlıkla açılması düzeltildi. Ekran yakalama ve kurulum izinleri ayrıdır; güncelleyici yalnızca etkin bir kurulum işleminin sonucunu işler.
+- Android’de Hoparlör / ses çıkışı düğmesi ana ses paneline taşındı. Hoparlör ve ahize seçimi Bluetooth iznine bağlı değildir; Bluetooth için gerektiğinde ayrıca izin istenir.
+- Alt profil kartı Rahatsız etmeyin / Boşta durumunu hem yazıda hem durum renginde gösterir. Android ekran akışında eksik çözünürlük bilgisi artık undefined olarak görünmez.
+- Önceki web güncellemeleri dahildir: sekmeli küçük ayarlar penceresi, dışarı tıklayınca kapanan kullanıcı menüsü, yenilenen profil kartı, oranı korunarak kırpılan avatar, açılır emoji tepkileri ve kısa giriş/çıkış bildirimleri.
+
+Android 15 emülatöründe gerçek ekran izni, 30/60 FPS ayarı, yayın sesi, mikrofon, sessiz paylaşım ve sistemden durdurma yeniden doğrulandı. Fiziksel telefon ve Bluetooth yönlendirmesi ayrıca kontrol gerektirir.
+
+## 0.5.0 özellikleri
 
 - Yeni amblem tüm web, Windows, Linux, Flatpak ve Android ikonlarına uygulandı. Hakkında ve indirme sayfasında **Geliştiren: Brkcvnt · Tasarım: Xantheos** künyesi yer alır.
 - Antrasit yüzeyler, sade pembe vurgu, düzenli boşluklar, okunabilir alanlar ve hareket azaltma desteğiyle koyu arayüz yenilendi.

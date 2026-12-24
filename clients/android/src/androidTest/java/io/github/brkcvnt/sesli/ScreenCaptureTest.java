@@ -64,6 +64,16 @@ public class ScreenCaptureTest extends Instrumentation {
             getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);Thread.sleep(300);
             permission("RECORD_AUDIO");permission("POST_NOTIFICATIONS");
             activity=(Main)startActivitySync(new Intent(getTargetContext(),Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            check(Main.SCREEN_CAPTURE_REQUEST!=5 && Main.SCREEN_CAPTURE_REQUEST!=6,"Ekran izni güncelleyiciyle çakışıyor");
+            runOnMainSync(()->{
+                activity.updater.busy=true;
+                activity.updater.returned(Main.SCREEN_CAPTURE_REQUEST);
+                check(activity.updater.busy,"Ekran sonucu güncelleme durumunu değiştirdi");
+                activity.updater.busy=false;
+                activity.updater.returned(5);
+                activity.updater.returned(6);
+                check(!activity.updater.busy,"Boştaki güncelleyici sonuç işledi");
+            });
             runOnMainSync(()->{
                 activity.web.stopLoading();WebViewClient original=activity.web.getWebViewClient();
                 activity.web.setWebViewClient(new WebViewClient(){

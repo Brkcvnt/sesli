@@ -36,8 +36,13 @@ test("profil fotoğrafı oranı ve açılır emoji tepkileri", async ({ page }, 
     context.fillStyle = "blue"; context.fillRect(100, 0, 100, 100); return canvas.toDataURL("image/png").split(",")[1];
   });
   await page.locator("#profile-avatar").setInputFiles({ name: "avatar.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await page.locator("#profile-status").selectOption("dnd");
   await page.locator("#profile-form").getByRole("button", { name: "Kaydet", exact: true }).click();
   await expect(page.locator("#profile-dialog")).not.toBeVisible();
+  await expect(page.locator("#connection")).toHaveText("Rahatsız etmeyin");
+  expect(await page.locator("#my-avatar").evaluate(avatar => getComputedStyle(avatar, "::after").backgroundColor)).toBe("rgb(236, 92, 104)");
+  await page.reload();
+  await expect(page.locator("#connection")).toHaveText("Rahatsız etmeyin");
   await page.locator("#online-users").getByRole("button", { name: name + " kullanıcı işlemleri", exact: true }).click();
   await page.locator("#person-dialog").getByRole("button", { name: "Profil", exact: true }).click();
   await expect(page.locator("#person-card .profile-card-handle")).toHaveText("@" + name);

@@ -19,6 +19,7 @@ import android.widget.TextView;
 import android.view.View;
 @SuppressWarnings("deprecation")
 public class Main extends Activity {
+    static final int SCREEN_CAPTURE_REQUEST=7;
     final String origin="https://sesli-brkcvnt.onrender.com";
     PermissionRequest pending;
     WebView web;
@@ -151,7 +152,7 @@ public class Main extends Activity {
     protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
         updater.returned(requestCode);
-        if(requestCode==5){
+        if(requestCode==SCREEN_CAPTURE_REQUEST){
             String id=screenRequest;
             if(id==null)return;
             if(resultCode!=RESULT_OK || data==null || !voice || !isTrusted(web.getUrl()) || screen==null){
@@ -199,7 +200,7 @@ public class Main extends Activity {
                 if((screenHeight!=720 && screenHeight!=1080) || (screenFps!=30 && screenFps!=60)){screenMessage(id,"screen-error","Geçersiz yayın kalitesi veya FPS.");return;}
                 if(screenAudio && checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){screenMessage(id,"screen-error","Ekran sesi için mikrofon izni gerekli.");return;}
                 screenRequest=id;
-                try{startActivityForResult(getSystemService(android.media.projection.MediaProjectionManager.class).createScreenCaptureIntent(),5);}
+                try{startActivityForResult(getSystemService(android.media.projection.MediaProjectionManager.class).createScreenCaptureIntent(),SCREEN_CAPTURE_REQUEST);}
                 catch(RuntimeException error){screenRequest=null;screenMessage(id,"screen-error","Android ekran izni açılamadı.");}
             }else if(id.equals(screenRequest)){
                 if("screen-stop".equals(type))stopScreen();
@@ -232,15 +233,18 @@ public class Main extends Activity {
     void chooseRoute(){
         if(!voice){nativeError("Ses çıkışı için önce ses kanalına katıl.");return;}
         if(Build.VERSION.SDK_INT>=31){
-            if(checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED){
-                requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT},3);return;
-            }
             java.util.List<AudioDeviceInfo> devices=audio.getAvailableCommunicationDevices();
             String[] labels=new String[devices.size()+1];labels[0]="Otomatik";
             for(int i=0;i<devices.size();i++)labels[i+1]=routeLabel(devices.get(i));
             new AlertDialog.Builder(this).setTitle("Ses çıkışı").setItems(labels,(dialog,index)->{
                 if(index==0)audio.clearCommunicationDevice();
-                else if(!audio.setCommunicationDevice(devices.get(index-1)))nativeError("Ses aygıtı seçilemedi.");
+                else {
+                    AudioDeviceInfo selected=devices.get(index-1);
+                    if((selected.getType()==AudioDeviceInfo.TYPE_BLUETOOTH_SCO || selected.getType()==AudioDeviceInfo.TYPE_BLE_HEADSET) && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED){
+                        requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT},3);return;
+                    }
+                    if(!audio.setCommunicationDevice(selected))nativeError("Ses aygıtı seçilemedi.");
+                }
             }).show();
         } else {
             new AlertDialog.Builder(this).setTitle("Ses çıkışı").setItems(new String[]{"Otomatik / kulaklık","Hoparlör","Bluetooth"},(dialog,index)->{

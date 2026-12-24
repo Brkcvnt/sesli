@@ -99,6 +99,7 @@ final class Updater {
         } catch(Exception error){failed(error);}
     }
     void returned(int request){
+        if(!busy)return;
         if(request==5){if(main.getPackageManager().canRequestPackageInstalls())openInstaller();else{busy=false;status("Yükleme izni verilmedi. Daha sonra tekrar deneyebilirsin.",true);}}
         if(request==6){busy=false;status("Kurulum ekranı kapandı. Güncellemeyi tekrar kontrol edebilirsin.",true);}
     }
