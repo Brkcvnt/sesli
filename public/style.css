@@ -359,9 +359,11 @@ dialog::backdrop { background: #05070bbd; backdrop-filter: blur(3px); }
 .channel-member:has(.is-speaking) .avatar, .voice-person:has(.is-speaking) .avatar { box-shadow: 0 0 0 2px var(--positive); }
 .dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
 .dialog-heading h2 { margin: 0; }
-.settings-dialog { width: min(620px, calc(100vw - 24px)); padding: 28px; }
+.settings-dialog { width: min(540px, calc(100vw - 24px)); padding: 24px; }
 .settings-tabs { display: flex; gap: 6px; padding: 20px 0; }
-.settings-tabs button { background: transparent; color: var(--muted); min-height: 42px; }
+.settings-tabs button { flex: 1; background: transparent; color: var(--muted); min-height: 42px; }
+.settings-dialog h4 { margin: 20px 0 4px; }
+#account-settings #name-form h3, #account-settings #name-form h4 { margin-bottom: 0; }
 .settings-tabs [aria-selected=true] { background: var(--surface-selected); color: #f4d1e3; }
 .settings-dialog [role=tabpanel] > label { display: flex; justify-content: space-between; font-weight: 500; margin: 20px 0 8px; }
 .settings-dialog select, .settings-dialog input[type=range] { width: 100%; }

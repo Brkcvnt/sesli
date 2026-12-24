@@ -60,7 +60,7 @@ export function audioSettings(preferences, router, currentMicrophone, noiseEnabl
     finally { $("test-microphone").disabled = false; }
   };
   $("open-audio-settings").onclick = async () => {
-    status(""); dialog.showModal();
+    status(""); $("sound-tab").click(); dialog.showModal();
     try { await devices(); } catch { status("Ses aygıtları listelenemedi. HTTPS ve mikrofon izinlerini kontrol et."); }
   };
   $("close-audio-settings").onclick = () => { stopTest(); dialog.close(); };
@@ -80,8 +80,18 @@ export function audioSettings(preferences, router, currentMicrophone, noiseEnabl
       if (dialog.open) await devices();
     } catch (error) { if (dialog.open) status(error.message); }
   });
-  for (const tab of dialog.querySelectorAll("[role=tab]")) tab.onclick = () => {
-    for (const item of dialog.querySelectorAll("[role=tab]")) item.setAttribute("aria-selected", String(item === tab));
-    for (const panel of dialog.querySelectorAll("[role=tabpanel]")) panel.hidden = panel.id !== tab.getAttribute("aria-controls");
-  };
+  const tabs = [...dialog.querySelectorAll(".settings-tabs [role=tab]")];
+  for (const [index, tab] of tabs.entries()) {
+    tab.onclick = () => {
+      stopTest();
+      for (const item of tabs) { item.setAttribute("aria-selected", String(item === tab)); item.tabIndex = item === tab ? 0 : -1; }
+      for (const panel of dialog.querySelectorAll("[role=tabpanel]")) panel.hidden = panel.id !== tab.getAttribute("aria-controls");
+    };
+    tab.onkeydown = event => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const next = tabs[event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+      next.click(); next.focus();
+    };
+  }
 }

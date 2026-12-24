@@ -10,6 +10,64 @@ const test = base.extend({
   },
 });
 
+test("küçük ayarlar menüsü, hesap sekmesi ve parola değiştirme", async ({ page }, testInfo) => {
+  const name = "Ayar" + Date.now();
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Hesap aç", exact: true }).click();
+  await page.locator("#name-input").fill(name);
+  await page.locator("#account-password").fill("123456");
+  await page.getByRole("button", { name: "Hesap aç", exact: true }).click();
+  await expect(page.locator("#connection")).toHaveText("Çevrimiçi");
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.locator("#online-users").getByRole("button", { name: name + " kullanıcı işlemleri", exact: true }).click();
+    const menu = page.locator("#person-dialog");
+    await expect(menu).toBeVisible();
+    await menu.locator("h2").click();
+    await expect(menu).toBeVisible();
+    const bounds = await menu.boundingBox();
+    const inside = { x: bounds.x + 10, y: bounds.y + 10 };
+    await page.mouse.move(inside.x, inside.y); await page.mouse.down();
+    await page.mouse.move(2, 2); await page.mouse.up();
+    await expect(menu).toBeVisible();
+    await page.mouse.click(2, 2);
+    await expect(menu).not.toBeVisible();
+  }
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.locator("#open-audio-settings").click();
+  await expect(page.locator("#sound-settings")).toBeVisible();
+  await expect(page.locator("#account-password")).not.toBeVisible();
+  await page.getByRole("tab", { name: "Hesap", exact: true }).click();
+  await expect(page.locator("#account-settings")).toBeVisible();
+  expect(await page.locator("#account-password").evaluate(input => input.nextElementSibling.htmlFor)).toBe("next-password");
+  await page.locator("#account-password").fill("123456");
+  await page.locator("#next-password").fill("654321");
+  await page.getByRole("tab", { name: "Hesap", exact: true }).press("ArrowRight");
+  await expect(page.locator("#about-settings")).toBeVisible();
+  await page.locator("#close-audio-settings").click();
+  await expect(page.locator("#account-password")).toHaveValue("");
+  await expect(page.locator("#next-password")).toHaveValue("");
+  await page.locator("#rename").click();
+  await expect(page.locator("#account-settings")).toBeVisible();
+  await expect(page.locator("#account-tab")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#sound-tab")).toHaveAttribute("aria-selected", "false");
+  await page.screenshot({ path: testInfo.outputPath("settings-desktop.png"), animations: "disabled" });
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(await page.locator("#audio-dialog").evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath("settings-mobile.png"), animations: "disabled" });
+  await page.locator("#account-password").fill("123456");
+  await page.locator("#next-password").fill("654321");
+  await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Parolayı değiştir", exact: true }).click()]);
+  await expect(page.locator("#connection")).toHaveText("Çevrimiçi");
+  await page.getByRole("button", { name: "Sunucular", exact: true }).click();
+  await page.locator("#rename").click();
+  await page.getByRole("button", { name: "Çıkış yap", exact: true }).click();
+  await page.locator("#name-input").fill(name);
+  await page.locator("#account-password").fill("654321");
+  await page.getByRole("button", { name: "Giriş yap", exact: true }).click();
+  await expect(page.locator("#connection")).toHaveText("Çevrimiçi");
+});
+
 test("kullanıcı menüsü yetkileri, kişisel ses ayarları, cihaz testi ve özel kategori", async ({ browser }, testInfo) => {
   const ownerContext = await browser.newContext({ permissions: ["microphone"] }), memberContext = await browser.newContext({ permissions: ["microphone"] });
   const owner = await ownerContext.newPage(), member = await memberContext.newPage();
@@ -76,7 +134,7 @@ test("kullanıcı menüsü yetkileri, kişisel ses ayarları, cihaz testi ve öz
       await member.locator("#audio-output").selectOption("");
       await expect(member.locator("#audio-feedback")).toContainText("Ses çıkışı kaydedildi");
     }
-    await member.getByRole("tab", { name: "Hakkında", exact: true }).click();
+    await member.getByRole("tab", { name: "Uygulama", exact: true }).click();
     await expect(member.locator("#about-settings")).toContainText("Brkcvnt"); await expect(member.locator("#about-settings")).toContainText("Xantheos");
     await member.locator("#close-audio-settings").click();
     await member.locator("#online-users").getByRole("button", { name: names[0] + " kullanıcı işlemleri", exact: true }).click();

@@ -2,6 +2,16 @@ import { icon } from "./icons.js";
 export function userMenu({ socket, username, state, social, preferences, applyAudio, message, mention, socialAction, toast }) {
   const $ = id => document.getElementById(id), menu = $("person-dialog");
   let version = 0;
+  let pressedOutside = false;
+  const outside = event => {
+    const bounds = menu.getBoundingClientRect();
+    return event.target === menu && (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom);
+  };
+  menu.addEventListener("pointerdown", event => { pressedOutside = outside(event); });
+  menu.addEventListener("click", event => {
+    if (pressedOutside && outside(event)) menu.close();
+    pressedOutside = false;
+  });
   const action = async (event, request) => {
     const result = await socket.timeout(5000).emitWithAck(event, { server: state().server, ...request });
     if (result?.error) throw Error(result.error); return result;

@@ -39,9 +39,10 @@ test("mobil paneller, kullanıcı adına dokunarak arkadaş ekleme ve Android ge
     }
     await page.getByRole("button", { name: "Sunucular", exact: true }).click();
     await page.locator("#rename").click();
+    await expect(page.locator("#account-settings")).toBeVisible();
     await page.locator("#account-password").fill("temizlenecek");
     expect(await page.evaluate(() => window.sesliBack())).toBe(true);
-    await expect(page.locator("#welcome")).not.toBeVisible();
+    await expect(page.locator("#audio-dialog")).not.toBeVisible();
     await expect(page.locator("#account-password")).toHaveValue("");
     await page.evaluate(() => document.getElementById("roles-dialog").showModal());
     const layout = await page.locator("#roles-form").evaluate(form => {

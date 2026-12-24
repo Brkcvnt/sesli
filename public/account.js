@@ -19,10 +19,10 @@ export async function authenticate() {
   dialog.oncancel = (e) => {
     if (!info.name) e.preventDefault();
   };
-  el("rename").onclick = () => dialog.showModal();
+  el("rename").onclick = () => { el("open-audio-settings").click(); el("account-tab").click(); };
   el("rename").title = "Hesap ve güvenlik";
   form.innerHTML = `
- ${info.name ? '<h2 id="account-title">Hesap ve güvenlik</h2><button type="button" id="back" data-dialog-close>Sohbete dön</button>' : `
+ ${info.name ? '<h3 id="account-title">Hesap ayarları</h3><p>Parola, güvenlik ve oturumlarını buradan yönet.</p><h4>Parola değiştir</h4>' : `
  <div class="auth-brand"><img src="/icon-512.png" alt="" width="44" height="44"><strong>Sesli</strong></div>
  <h2 id="account-title">Sohbet burada başlar.</h2>
  <p class="auth-intro">Arkadaşlarınla buluş, sesli konuş ve ekranını paylaş.</p>
@@ -34,6 +34,7 @@ export async function authenticate() {
  ${info.name ? '' : '<label for="name-input">Kullanıcı adı</label><input id="name-input" name="name" autocomplete="username" placeholder="Kullanıcı adın" required maxlength="24">'}
  <label for="account-password">${info.name ? "Mevcut parola" : "Parola"}</label>
  <input id="account-password" type="password" name="password" placeholder="Parolan" autocomplete="current-password" required maxlength="128">
+ ${info.name ? '<label for="next-password">Yeni parola</label><input id="next-password" name="next" type="password" autocomplete="new-password" placeholder="6–128 karakter" minlength="6" maxlength="128">' : ''}
  <div id="code-field" class="auth-fields"><label for="account-code">İki adımlı doğrulama kodu <span>(varsa)</span></label>
  <input id="account-code" name="code" placeholder="Doğrulayıcı uygulamandaki kod" autocomplete="one-time-code" inputmode="numeric"></div>
  <p id="password-hint" hidden>Parolan 6–128 karakter olmalı.</p>
@@ -41,9 +42,10 @@ export async function authenticate() {
  ${
    info.name
      ? `
+ <button value="password" class="primary">Parolayı değiştir</button>
+ <h4>İki adımlı doğrulama</h4><p>Bu işlem için yukarıdaki mevcut parolanı ve gerekiyorsa doğrulama kodunu kullan.</p>
  <button value="${info.mfa ? "disable" : "setup"}">İki adımlı doğrulamayı ${info.mfa ? "kapat" : "aç"}</button>
- <label for="next-password">Yeni parola</label><input id="next-password" name="next" type="password" autocomplete="new-password" placeholder="6–128 karakter" minlength="6" maxlength="128">
- <button value="password">Parolayı değiştir</button>
+ <h4>Oturumlar</h4>
  <p>${info.sessions.map((s) => (s.current ? "Bu cihaz" : "Diğer oturum") + " · " + new Date(s.created).toLocaleString("tr")).join("<br>")}</p>
  <button value="others">Diğer oturumları kapat</button>
  <button value="logout" formnovalidate>Çıkış yap</button>
@@ -77,11 +79,10 @@ export async function authenticate() {
       };
     });
   }
-  if (info.name)
-    el("back").onclick = () => {
-      form.reset();
-      dialog.close();
-    };
+  if (info.name) {
+    el("account-settings").append(form);
+    el("audio-dialog").addEventListener("close", () => { form.reset(); el("feedback").textContent = ""; });
+  }
   else dialog.showModal();
   form.onsubmit = async (e) => {
     e.preventDefault();

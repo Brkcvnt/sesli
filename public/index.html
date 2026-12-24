@@ -125,9 +125,9 @@
     <div class="dialog-actions"><button id="person-add" class="primary">Arkadaş ekle</button><button id="person-message">Mesaj gönder</button><button id="person-close" data-dialog-close>Kapat</button></div>
   </dialog>
   <dialog id="audio-dialog" class="settings-dialog" aria-labelledby="settings-title">
-    <header class="dialog-heading"><h2 id="settings-title">Uygulama ayarları</h2><button id="close-audio-settings" data-dialog-close aria-label="Ayarları kapat">Kapat</button></header>
-    <nav class="settings-tabs" role="tablist" aria-label="Ayar bölümleri"><button role="tab" aria-selected="true" aria-controls="sound-settings">Ses ve görüntü</button><button role="tab" aria-selected="false" aria-controls="about-settings">Hakkında</button></nav>
-    <section id="sound-settings" role="tabpanel">
+    <header class="dialog-heading"><h2 id="settings-title">Ayarlar</h2><button id="close-audio-settings" data-dialog-close aria-label="Ayarları kapat">Kapat</button></header>
+    <nav class="settings-tabs" role="tablist" aria-label="Ayar bölümleri"><button id="sound-tab" role="tab" aria-selected="true" aria-controls="sound-settings">Ses</button><button id="account-tab" role="tab" aria-selected="false" aria-controls="account-settings" tabindex="-1">Hesap</button><button id="application-tab" role="tab" aria-selected="false" aria-controls="about-settings" tabindex="-1">Uygulama</button></nav>
+    <section id="sound-settings" role="tabpanel" aria-labelledby="sound-tab">
       <h3>Ses ayarları</h3><p class="muted-text">Seçimlerin bu cihazda hesabına özel saklanır.</p>
       <label for="audio-input">Giriş cihazı · Mikrofon</label><select id="audio-input"></select>
       <label for="input-volume">Mikrofon seviyesi <output id="input-volume-value">100%</output></label><input id="input-volume" type="range" min="0" max="200" value="100">
@@ -137,7 +137,8 @@
       <p class="muted-text">100% üzeri seviyeler seste bozulmaya yol açabilir.</p>
       <p id="audio-feedback" role="status"></p>
     </section>
-    <section id="about-settings" role="tabpanel" hidden><img class="about-logo" src="/icon-512.png" alt="Sesli logosu" width="88" height="88"><h3>Sesli</h3><p>Arkadaşlarınla bir araya gel.</p><p><strong>Geliştiren:</strong> Brkcvnt<br><strong>Tasarım:</strong> Xantheos</p><a href="/indir.html">Uygulamaları indir</a> · <a href="https://github.com/Brkcvnt/sesli" target="_blank" rel="noopener">Kaynak kodu</a><p><a href="/licenses/WEBRTC-NOTICES.txt" target="_blank" rel="noopener">Android WebRTC lisansları</a></p></section>
+    <section id="account-settings" role="tabpanel" aria-labelledby="account-tab" hidden></section>
+    <section id="about-settings" role="tabpanel" aria-labelledby="application-tab" hidden><img class="about-logo" src="/icon-512.png" alt="Sesli logosu" width="88" height="88"><h3>Sesli</h3><p>Arkadaşlarınla bir araya gel.</p><p><strong>Geliştiren:</strong> Brkcvnt<br><strong>Tasarım:</strong> Xantheos</p><a href="/indir.html">Uygulamaları indir</a> · <a href="https://github.com/Brkcvnt/sesli" target="_blank" rel="noopener">Kaynak kodu</a><p><a href="/licenses/WEBRTC-NOTICES.txt" target="_blank" rel="noopener">Android WebRTC lisansları</a></p></section>
   </dialog>
   <dialog id="person-card" aria-label="Kullanıcı profili"><div id="person-card-content"></div><button data-dialog-close data-close-dialog>Kapat</button></dialog>
   <dialog id="server-profile-dialog" aria-labelledby="server-profile-title"><form id="server-profile-form">
