@@ -2859,16 +2859,16 @@ svg.icon {
   height: 100%;
   display: block;
   overflow: visible;
+  /* Animate one composited surface instead of repainting every SVG rect. */
+  transform-origin: center;
+  animation: wave-breathe 1.8s ease-in-out infinite alternate;
+  will-change: transform;
 }
 .wave-bar {
-  transform-box: fill-box;
-  transform-origin: center;
   opacity: 0.8;
-  animation: wave-breathe var(--bar-duration, 1.7s) ease-in-out infinite
-    alternate;
-  animation-delay: var(--bar-delay);
 }
-.panel:not(.is-active) .wave-bar {
+.panel:not(.is-active) [data-wave] svg,
+.is-hidden [data-wave] svg {
   animation-play-state: paused;
 }
 /* Release notes are measured into complete, readable horizontal cards. */

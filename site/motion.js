@@ -75,15 +75,12 @@ export function initMotion() {
       bar.setAttribute("rx", "1.5");
       bar.setAttribute("fill", `url(#${gradient.id})`);
       bar.classList.add("wave-bar");
-      bar.style.setProperty("--bar-delay", `${-(i * 0.17)}s`);
-      bar.style.setProperty("--bar-duration", `${1.1 + (i % 7) * 0.16}s`);
       svg.append(bar);
     }
     element.append(svg);
   });
 
   function paint() {
-    paintFrame = 0;
     const x = viewport.scrollLeft;
     const index = Math.max(
       0,
@@ -122,7 +119,8 @@ export function initMotion() {
       foreground.forEach((element) => {
         element.style.transform = `translate3d(${(panels.indexOf(element.closest(".panel")) * width - x) * 0.3}px,0,0)`;
       });
-      wave.style.scale = `1 ${1 + Math.min(0.6, Math.abs(x - lastX) / 40)}`;
+      if (active === 0)
+        wave.style.scale = `1 ${1 + Math.min(0.6, Math.abs(x - lastX) / 40)}`;
     }
     lastX = x;
   }
@@ -158,6 +156,8 @@ export function initMotion() {
   }
 
   function moveTo(x) {
+    cancelAnimationFrame(paintFrame);
+    paintFrame = 0;
     target = clamp(x);
     viewport.classList.add("is-animating");
     if (!animation) {
@@ -274,7 +274,11 @@ export function initMotion() {
   viewport.addEventListener(
     "scroll",
     () => {
-      if (!paintFrame) paintFrame = requestAnimationFrame(paint);
+      if (!animation && !paintFrame)
+        paintFrame = requestAnimationFrame(() => {
+          paintFrame = 0;
+          paint();
+        });
       clearTimeout(scrollTimer);
       scrollTimer = setTimeout(() => {
         if (!animation && !drag && wheelStart === null) settled();
@@ -346,9 +350,11 @@ export function initMotion() {
         pointerFrame = 0;
         const dx = event.clientX / innerWidth - 0.5,
           dy = event.clientY / innerHeight - 0.5;
-        document.querySelector(".sound-orbit").style.transform =
-          `translate3d(${dx * 22}px,${dy * 18}px,0)`;
-        if (!animation) wave.style.scale = `1 ${1 + Math.abs(dx) * 0.4}`;
+        if (active === 0) {
+          document.querySelector(".sound-orbit").style.transform =
+            `translate3d(${dx * 22}px,${dy * 18}px,0)`;
+          if (!animation) wave.style.scale = `1 ${1 + Math.abs(dx) * 0.4}`;
+        }
         const button = event.target.closest(".magnetic");
         document
           .querySelectorAll(".magnetic[data-magnet]")

@@ -60,6 +60,51 @@ const { chromium } = require(process.env.SITE_PLAYWRIGHT || "@playwright/test");
       assert.equal(await page.locator(".panel:not([inert])").count(), 1);
     };
     await scene("giris");
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForFunction(
+      () => document.querySelectorAll(".release-note").length > 1,
+    );
+    const metricsClient = await page.context().newCDPSession(page);
+    await metricsClient.send("Performance.enable");
+    const layouts = async () =>
+      (await metricsClient.send("Performance.getMetrics")).metrics.find(
+        (metric) => metric.name === "LayoutCount",
+      ).value;
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    const idleLayouts = await layouts();
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          let frames = 0;
+          function tick() {
+            if (++frames === 30) resolve();
+            else requestAnimationFrame(tick);
+          }
+          requestAnimationFrame(tick);
+        }),
+    );
+    assert.ok(
+      (await layouts()) - idleLayouts <= 4,
+      "Decorative animation must not trigger layout every frame",
+    );
+    assert.equal(
+      await page
+        .locator(".hero-wave svg")
+        .evaluate((element) => getComputedStyle(element).animationName),
+      "wave-breathe",
+    );
+    assert.equal(
+      await page
+        .locator(".hero-wave .wave-bar")
+        .first()
+        .evaluate((element) => getComputedStyle(element).animationName),
+      "none",
+    );
     await page.mouse.move(400, 300);
     await page.mouse.wheel(0, 180);
     await scene("ozellikler");
