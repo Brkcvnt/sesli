@@ -1,0 +1,49 @@
+name: Sesli website
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'test/site.test.js', '.github/workflows/site.yml']
+  release:
+    types: [published, edited]
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: sesli-website
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test test/site.test.js
+      - name: Refresh release metadata and preserve signed Flatpak distribution
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
+          FLATPAK_GPG_KEY_ID: ${{ secrets.FLATPAK_GPG_KEY_ID }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > site/updates.json
+          tag=$(node -p "JSON.parse(require('fs').readFileSync('site/updates.json')).tag_name")
+          gh release download "$tag" --pattern Sesli-Linux.flatpak --dir /tmp/sesli-release
+          test -n "$FLATPAK_GPG_PRIVATE_KEY" && test -n "$FLATPAK_GPG_KEY_ID"
+          sudo apt-get update -qq && sudo apt-get install -y flatpak ostree
+          umask 077
+          printf '%s' "$FLATPAK_GPG_PRIVATE_KEY" | gpg --batch --import
+          sh clients/linux/sign-repo.sh /tmp/sesli-release/Sesli-Linux.flatpak /tmp/sesli-output site "$FLATPAK_GPG_KEY_ID"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deployment
