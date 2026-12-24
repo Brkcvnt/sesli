@@ -42,11 +42,21 @@ export function userMenu({ socket, username, state, social, preferences, applyAu
       const general = group(), self = name === username, relation = social();
       general.append(button("Profil", () => {
         const content = $("person-card-content"); content.replaceChildren();
-        const image = document.createElement("img"); image.className = "profile-card-avatar"; image.alt = ""; image.src = card.serverAvatar || card.avatar || "/icon-512.png";
+        const header = document.createElement("div"); header.className = "profile-card-header";
+        const avatar = document.createElement("div"); avatar.className = "profile-card-avatar";
+        avatar.textContent = name.slice(0, 2).toLocaleUpperCase("tr");
+        if (card.serverAvatar || card.avatar) {
+          const image = document.createElement("img"); image.alt = name + " profil fotoğrafı"; image.src = card.serverAvatar || card.avatar;
+          image.onerror = () => image.remove(); avatar.append(image);
+        }
         const title = document.createElement("h2"); title.textContent = card.nickname || name;
-        const detail = document.createElement("p"); detail.textContent = "@" + name + " · " + ({ owner: "Sunucu sahibi", moderator: "Moderatör", member: "Üye" }[card.role]);
-        const status = document.createElement("p"); status.textContent = ({ online: "Çevrim içi", idle: "Boşta", dnd: "Rahatsız etmeyin" }[card.status]);
-        content.append(image, title, detail, status); menu.close(); $("person-card").showModal();
+        const handle = document.createElement("p"); handle.className = "profile-card-handle"; handle.textContent = "@" + name;
+        const identity = document.createElement("div"); identity.append(title, handle); header.append(avatar, identity);
+        const role = document.createElement("span"); role.className = "profile-role"; role.textContent = ({ owner: "Sunucu sahibi", moderator: "Moderatör", member: "Üye" }[card.role]);
+        const status = document.createElement("p"); status.className = "profile-card-status"; status.dataset.status = card.status; status.textContent = ({ online: "Çevrim içi", idle: "Boşta", dnd: "Rahatsız etmeyin" }[card.status]);
+        content.append(header, status, role);
+        if (name === username) content.append(button("Profili düzenle", () => { $("person-card").close(); $("edit-profile").click(); }, { symbol: "user" }));
+        menu.close(); $("person-card").showModal();
       }, { symbol: "user" }));
       general.append(button("Bahset", () => { menu.close(); mention(name); }, { symbol: "mention" }));
       const friend = relation.friends.some(person => person.name === name), outgoing = relation.outgoing.some(person => person.name === name), incoming = relation.incoming.some(person => person.name === name), blocked = (relation.blocked || []).some(person => person.name === name);
@@ -87,7 +97,8 @@ export function userMenu({ socket, username, state, social, preferences, applyAu
               if (file) {
                 if (file.size > 2 * 1024 * 1024) throw Error("Avatar 2 MB’tan küçük olmalı.");
                 const image = await createImageBitmap(file), canvas = document.createElement("canvas"); canvas.width = canvas.height = 96;
-                canvas.getContext("2d").drawImage(image, 0, 0, 96, 96); image.close(); avatar = canvas.toDataURL("image/png");
+                const size = Math.min(image.width, image.height);
+                canvas.getContext("2d").drawImage(image, (image.width - size) / 2, (image.height - size) / 2, size, size, 0, 0, 96, 96); image.close(); avatar = canvas.toDataURL("image/png");
               }
               if (state().server !== server) throw Error("Sunucu değişti. Menüyü yeniden aç.");
               await moderate({ action: "profile", nickname: $("server-profile-name").value, avatar: $("server-profile-clear").checked ? "" : avatar });

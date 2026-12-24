@@ -207,7 +207,8 @@ $("profile-form").onsubmit = async (event) => {
       if (file.size > 5 * 1024 * 1024) throw Error("Avatar en fazla 5 MB olmalı.");
       const bitmap = await createImageBitmap(file);
       const canvas = document.createElement("canvas"); canvas.width = canvas.height = 128;
-      canvas.getContext("2d").drawImage(bitmap, 0, 0, 128, 128); bitmap.close();
+      const size = Math.min(bitmap.width, bitmap.height);
+      canvas.getContext("2d").drawImage(bitmap, (bitmap.width - size) / 2, (bitmap.height - size) / 2, size, size, 0, 0, 128, 128); bitmap.close();
       profileAvatar = canvas.toDataURL("image/png");
     }
     const value = await socket.timeout(5000).emitWithAck("profile", { avatar: profileAvatar, status: $("profile-status").value });
@@ -771,17 +772,32 @@ function addMessage(msg) {
     }
   }
   const reactions = node("div", "reactions");
+  const trigger = node("button", "reaction-trigger"); trigger.append(icon("reaction"));
+  trigger.setAttribute("aria-label", "Tepki ekle");
+  trigger.setAttribute("aria-expanded", "false");
+  const picker = node("div", "reaction-picker"); picker.popover = "auto";
+  picker.setAttribute("role", "group"); picker.setAttribute("aria-label", "Emoji tepkileri");
+  trigger.popoverTargetElement = picker;
+  picker.addEventListener("toggle", () => {
+    trigger.setAttribute("aria-expanded", String(picker.matches(":popover-open")));
+  });
+  trigger.onclick = () => {
+    const bounds = trigger.getBoundingClientRect();
+    picker.style.left = Math.max(8, Math.min(bounds.left, innerWidth - 208)) + "px";
+    picker.style.top = Math.max(8, bounds.top - 60) + "px";
+  };
   const reactionCount = node("span", "reaction-count", (msg.reactions || []).map((r) => `${r.emoji} ${r.count}`).join(" · "));
   for (const emoji of ["👍", "❤️", "😂", "🎉"]) {
     const control = node("button", "message-control", emoji);
     control.setAttribute("aria-label", emoji + " tepkisi");
     control.onclick = async () => {
+      picker.hidePopover();
       try { const result = await socket.timeout(5000).emitWithAck("reactMessage", { id: msg.id, emoji }); if (result.error) toast(result.error); }
       catch { toast("Tepki kaydedilemedi."); }
     };
-    reactions.append(control);
+    picker.append(control);
   }
-  reactions.append(reactionCount); body.append(reactions);
+  reactions.append(trigger, picker, reactionCount); body.append(reactions);
   const currentServer = state.servers.find((s) => s.id === serverId);
   const moderator = currentServer?.owner === username || currentServer?.role === "moderator" || serverId === "community" && admin;
   if (msg.name === username || moderator) {

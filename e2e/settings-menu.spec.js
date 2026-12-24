@@ -10,6 +10,64 @@ const test = base.extend({
   },
 });
 
+test("profil fotoğrafı oranı ve açılır emoji tepkileri", async ({ page }, testInfo) => {
+  const name = "Profil" + Date.now();
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Hesap aç", exact: true }).click();
+  await page.locator("#name-input").fill(name); await page.locator("#account-password").fill("123456");
+  await page.getByRole("button", { name: "Hesap aç", exact: true }).click();
+  await expect(page.locator("#connection")).toHaveText("Çevrimiçi");
+  const cueLengths = await page.evaluate(async () => {
+    const context = new AudioContext();
+    try {
+      return await Promise.all(["join", "leave"].map(async kind => {
+        const response = await fetch("/sounds/voice-" + kind + ".wav");
+        const buffer = await context.decodeAudioData(await response.arrayBuffer());
+        return buffer.duration;
+      }));
+    } finally { await context.close(); }
+  });
+  expect(cueLengths).toEqual([0.8, 0.8]);
+  await page.locator("#edit-profile").click();
+  await expect(page.locator("#profile-dialog")).toBeVisible();
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas"); canvas.width = 300; canvas.height = 100;
+    const context = canvas.getContext("2d"); context.fillStyle = "red"; context.fillRect(0, 0, 300, 100);
+    context.fillStyle = "blue"; context.fillRect(100, 0, 100, 100); return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await page.locator("#profile-avatar").setInputFiles({ name: "avatar.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await page.locator("#profile-form").getByRole("button", { name: "Kaydet", exact: true }).click();
+  await expect(page.locator("#profile-dialog")).not.toBeVisible();
+  await page.locator("#online-users").getByRole("button", { name: name + " kullanıcı işlemleri", exact: true }).click();
+  await page.locator("#person-dialog").getByRole("button", { name: "Profil", exact: true }).click();
+  await expect(page.locator("#person-card .profile-card-handle")).toHaveText("@" + name);
+  await expect(page.locator("#person-card .profile-role")).toHaveText("Moderatör");
+  const pixel = await page.locator(".profile-card-avatar img").evaluate(async image => {
+    await image.decode(); const canvas = document.createElement("canvas"); canvas.width = canvas.height = 128;
+    const context = canvas.getContext("2d"); context.drawImage(image, 0, 0); return [...context.getImageData(5, 64, 1, 1).data];
+  });
+  expect(pixel).toEqual([0, 0, 255, 255]);
+  await page.screenshot({ path: testInfo.outputPath("profile-card.png"), animations: "disabled" });
+  await page.locator("#person-card").getByRole("button", { name: "Profili düzenle", exact: true }).click();
+  await expect(page.locator("#profile-dialog")).toBeVisible(); await page.locator("#close-profile").click();
+  await page.locator("#show-chat").click(); await page.locator("#message").fill("Tepki menüsü"); await page.locator("#message").press("Enter");
+  const message = page.locator("#messages .message").filter({ hasText: "Tepki menüsü" });
+  await expect(message.locator(".reaction-picker")).not.toBeVisible();
+  await message.getByRole("button", { name: "Tepki ekle", exact: true }).click();
+  await expect(message.locator(".reaction-picker")).toBeVisible();
+  await page.keyboard.press("Escape"); await expect(message.locator(".reaction-picker")).not.toBeVisible();
+  await message.getByRole("button", { name: "Tepki ekle", exact: true }).click();
+  await message.getByRole("button", { name: "👍 tepkisi", exact: true }).click();
+  await expect(message.locator(".reaction-count")).toHaveText("👍 1");
+  await expect(message.locator(".reaction-picker")).not.toBeVisible();
+  await page.setViewportSize({ width: 320, height: 700 });
+  await message.getByRole("button", { name: "Tepki ekle", exact: true }).click();
+  const bounds = await message.locator(".reaction-picker").boundingBox();
+  expect(bounds.x).toBeGreaterThanOrEqual(0); expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+  await page.screenshot({ path: testInfo.outputPath("reaction-menu.png"), animations: "disabled" });
+  await page.mouse.click(2, 2); await expect(message.locator(".reaction-picker")).not.toBeVisible();
+});
+
 test("küçük ayarlar menüsü, hesap sekmesi ve parola değiştirme", async ({ page }, testInfo) => {
   const name = "Ayar" + Date.now();
   await page.goto("/");
