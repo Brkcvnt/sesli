@@ -1,414 +1,594 @@
 <!doctype html>
 <html lang="tr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Sesli — Aynı odadaymış gibi.</title>
-  <meta name="description" content="Açık kaynak, Türkçe sesli sohbet uygulaması Sesli. 48 kHz RNNoise gürültü engelleme, %0–%200 kişisel ses kontrolü ve 1080p/60 FPS ekran paylaşımı.">
-  <meta name="theme-color" content="#08080a">
-  <meta property="og:title" content="Sesli — Aynı odadaymış gibi.">
-  <meta property="og:description" content="Açık kaynak, Türkçe sesli sohbet ve ekran paylaşımı. Geliştiren: Brkcvnt · Tasarım: Xantheos.">
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://brkcvnt.github.io/sesli/">
-  <meta property="og:image" content="https://brkcvnt.github.io/sesli/icon-512.png?v=0.5.0-3">
-  <link rel="icon" href="favicon.ico?v=0.5.0-3">
-  <link rel="stylesheet" href="style.css?v=0.5.0-2">
-  <script type="module" src="app.js?v=0.5.0-2"></script>
-</head>
-<body>
-  <a class="skip" href="#main">İçeriğe geç</a>
-
-  <!-- Minimal Sticky Top Bar -->
-  <header class="topbar" id="topbar">
-    <div class="wrap topbar-inner">
-      <a class="brand" href="#" aria-label="Sesli ana sayfa">
-        <img src="icon-512.png?v=0.5.0-3" alt="" width="24" height="24">
-        <span>sesli</span>
-      </a>
-
-      <nav class="nav" id="nav-links" aria-label="Ana menü">
-        <a href="#ozellikler">Özellikler</a>
-        <a href="#indir">İndir</a>
-        <a href="#surum">Yenilikler</a>
-        <a href="#sss">SSS</a>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Sesli — Sohbetin en doğal hali</title>
+    <meta
+      name="description"
+      content="Mesafeler kalsın, sesler buluşsun. Sesli ile sesli sohbet et, ekranını paylaş, kendi topluluğunu kur. Windows, Linux, Android ve web."
+    />
+    <meta name="theme-color" content="#07070a" />
+    <meta property="og:title" content="Sesli — Sohbetin en doğal hali" />
+    <meta
+      property="og:description"
+      content="Birlikte olmanın sesi. Türkçe, açık kaynak sesli sohbet."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://brkcvnt.github.io/sesli/" />
+    <meta
+      property="og:image"
+      content="https://brkcvnt.github.io/sesli/icon-512.png?v=0.5.0-horizontal"
+    />
+    <link rel="icon" href="favicon.ico?v=0.5.0-horizontal" />
+    <link
+      rel="preload"
+      href="SpaceGrotesk.ttf"
+      as="font"
+      type="font/ttf"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css?v=horizontal-050" />
+    <script type="module" src="app.js?v=horizontal-050"></script>
+  </head>
+  <body>
+    <a class="skip" href="#giris">İçeriğe geç</a>
+    <svg
+      class="svg-library"
+      aria-hidden="true"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <defs>
+        <symbol id="arrow" viewBox="0 0 24 24">
+          <path d="M5 12h14M13 6l6 6-6 6" />
+        </symbol>
+        <symbol id="download" viewBox="0 0 24 24">
+          <path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" />
+        </symbol>
+        <symbol id="sound" viewBox="0 0 24 24">
+          <path d="M4 10v4m4-8v12m4-15v18m4-15v12m4-8v4" />
+        </symbol>
+        <symbol id="mic" viewBox="0 0 24 24">
+          <rect x="9" y="2" width="6" height="13" rx="3" />
+          <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8" />
+        </symbol>
+        <symbol id="screen" viewBox="0 0 24 24">
+          <rect x="2" y="3" width="20" height="14" rx="2" />
+          <path d="M8 21h8m-4-4v4m-4-9 3-3 3 3 3-3" />
+        </symbol>
+        <symbol id="github" viewBox="0 0 24 24">
+          <path
+            d="M9 19c-4 1-4-2-6-2m12 5v-4c0-1 .1-2-1-2.5 3-.3 6-1.5 6-6A5 5 0 0 0 19 6c.2-1 .2-2-.2-3-2 0-3 1-4 1.5a13 13 0 0 0-6 0C8 4 7 3 5 3c-.5 1-.5 2-.2 3A5 5 0 0 0 3 9.5c0 4.5 3 5.7 6 6C8 16 8 17 8 18v4"
+          />
+        </symbol>
+      </defs>
+    </svg>
+    <div class="ambient" aria-hidden="true">
+      <div class="ambient-grid"></div>
+      <div class="ambient-orb violet"></div>
+      <div class="ambient-orb cyan"></div>
+      <div class="grain"></div>
+    </div>
+    <header class="topbar">
+      <a class="brand" href="#giris" aria-label="Sesli ana sayfa"
+        ><img
+          src="icon-512.png?v=0.5.0-horizontal"
+          alt=""
+          width="32"
+          height="32"
+        /><span>sesli<span class="brand-dot">.</span></span></a
+      ><span class="studio-label">BİRLİKTE OLMANIN SESİ</span>
+      <nav aria-label="Ana gezinme">
+        <a href="#giris" aria-current="page">Giriş</a
+        ><a href="#ozellikler">Özellikler</a><a href="#surum">Sürüm</a
+        ><a class="nav-cta" href="#indir"
+          >İndir <svg class="icon"><use href="#download" /></svg
+        ></a>
       </nav>
-
-      <div class="topbar-right">
-        <a class="ver-link" href="#surum" id="nav-version">v0.5.0</a>
-        <a class="btn btn-light btn-xs" href="#indir">İndir</a>
-        <button class="menu-btn" type="button" id="menu-toggle" aria-label="Menü" aria-expanded="false" aria-controls="nav-links">
-          <span></span><span></span>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <main id="main">
-    <!-- Hero: Monumental Centered Typography + Full-Width Studio Stage -->
-    <section class="hero wrap">
-      <div class="hero-copy">
-        <a class="hero-tag" href="#surum">
-          <span class="status-dot"></span>
-          <span>Sesli 0.5.0 · Açık kaynak Türkçe sesli sohbet</span>
-        </a>
-
-        <h1>Aynı odadaymış<br>gibi konuş.</h1>
-
-        <p class="hero-lead">
-          Cihazda çalışan 48 kHz RNNoise, kişi başı %0–%200 ses kontrolü ve
-          1080p / 60 FPS ekran paylaşımı. Kendi sunucunu kur, reklam olmadan buluş.
-        </p>
-
-        <div class="hero-actions">
-          <a class="btn btn-light btn-md" href="#indir">
-            <span>Sesli’yi indir</span>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
-          </a>
-          <a class="btn btn-ghost btn-md" href="https://sesli-brkcvnt.onrender.com/" target="_blank" rel="noopener">
-            <span>Tarayıcıda aç</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg>
-          </a>
-        </div>
-
-        <p class="hero-footnote">
-          Windows · Linux · Android · Web &nbsp;·&nbsp; MIT Lisansı &nbsp;·&nbsp; Geliştiren: Brkcvnt &nbsp;·&nbsp; Tasarım: Xantheos
-        </p>
-      </div>
-
-      <!-- Full-Width Architectural App Showcase -->
-      <div class="stage-wrap" id="stage-wrap">
-        <div class="studio-window" id="studio-window" role="region" aria-label="Sesli etkileşimli önizleme">
-          <div class="studio-bar">
-            <div class="win-dots" aria-hidden="true"><i></i><i></i><i></i></div>
-            <div class="studio-title">Sesli Topluluğu — Sohbet odası</div>
-            <div class="studio-metrics">
-              <span class="status-dot"></span>
-              <span>18 ms · %0 kayıp</span>
+    </header>
+    <main
+      class="viewport"
+      id="main"
+      aria-label="Sesli tanıtımı; sağa ve sola kaydırarak keşfet"
+    >
+      <section class="panel is-active" id="giris" aria-labelledby="hero-title">
+        <div class="panel-content hero-layout">
+          <div class="hero-copy">
+            <div class="kicker reveal">
+              <span class="live-dot"></span> AÇIK KAYNAK. SOHBETE AÇIK.
+            </div>
+            <h1 id="hero-title" class="reveal" tabindex="-1">
+              Sesli<span class="hero-period">.</span>
+            </h1>
+            <h2 class="hero-tagline reveal">
+              Sohbetin en <span>doğal hali.</span>
+            </h2>
+            <p class="hero-description reveal">
+              Mesafeler kalsın, sesler buluşsun. Arkadaşlarınla aynı yerdeymiş
+              gibi sohbet et, ekranını paylaş, kendi topluluğunu kur.
+            </p>
+            <div class="actions reveal">
+              <a class="button primary magnetic" href="#indir"
+                ><span>Sesli’yi indir</span
+                ><svg class="icon"><use href="#download" /></svg></a
+              ><a class="button ghost magnetic" href="#surum"
+                ><span>Sürümleri gör</span
+                ><svg class="icon"><use href="#arrow" /></svg
+              ></a>
+            </div>
+            <div class="hero-meta reveal">
+              <span>Windows</span><i></i><span>Linux</span><i></i
+              ><span>Android</span><i></i
+              ><a
+                href="https://sesli-brkcvnt.onrender.com/"
+                target="_blank"
+                rel="noopener"
+                >Web ↗</a
+              >
             </div>
           </div>
-
-          <div class="studio-body">
-            <!-- Server Rail -->
-            <aside class="studio-rail" aria-hidden="true">
-              <div class="rail-icon rail-brand"><img src="icon-512.png?v=0.5.0-3" alt="" width="28" height="28"></div>
-              <div class="rail-sep"></div>
-              <div class="rail-icon is-current">ST</div>
-              <div class="rail-icon">OY</div>
-              <div class="rail-icon rail-add">+</div>
-            </aside>
-
-            <!-- Sidebar -->
-            <aside class="studio-sidebar">
-              <div class="sidebar-top">
-                <strong>Sesli Topluluğu</strong>
-                <span aria-hidden="true">⌄</span>
+          <div
+            class="sound-scene reveal"
+            aria-label="Sesli için temsili frekans görselleştirmesi"
+          >
+            <div class="scene-coordinate">SESLI / CONNECTION ESTABLISHED</div>
+            <div class="sound-orbit">
+              <div class="orbit orbit-outer"></div>
+              <div class="orbit orbit-inner"></div>
+              <div class="orbit-axis"></div>
+              <div class="sound-core">
+                <img
+                  src="icon-512.png?v=0.5.0-horizontal"
+                  alt="Sesli"
+                  width="80"
+                  height="80"
+                />
               </div>
-
-              <div class="sb-group">
-                <div class="sb-label">METİN</div>
-                <div class="sb-item"># &nbsp;genel</div>
-                <div class="sb-item"># &nbsp;oyun-gecesi</div>
-                <div class="sb-item is-locked">
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                  yönetim
-                </div>
+            </div>
+            <div class="hero-wave" data-wave aria-hidden="true"></div>
+            <div class="scene-badge foreground">
+              <span class="live-dot"></span> Aynı frekanstayız.
+            </div>
+            <div class="signal-caption">
+              <span>SESİN BURADA.</span><span>MESAFENİN ÖNEMİ YOK.</span>
+            </div>
+          </div>
+          <div class="scene-footnote">
+            <span>01 — BAĞLANTI KURULDU</span
+            ><span class="scroll-hint"
+              >Keşfetmek için kaydır
+              <svg class="icon"><use href="#arrow" /></svg
+            ></span>
+          </div>
+        </div>
+      </section>
+      <section
+        class="panel"
+        id="ozellikler"
+        aria-labelledby="features-title"
+        inert
+      >
+        <div class="panel-content features-layout">
+          <div class="section-intro">
+            <div>
+              <div class="kicker reveal">
+                DAHA AZ MESAFE. DAHA ÇOK MUHABBET.
               </div>
-
-              <div class="sb-group">
-                <div class="sb-label">SES</div>
-                <div class="sb-item is-active">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-                  Sohbet odası
-                </div>
-                <div class="sb-members">
-                  <div class="sb-member is-live"><i class="av av-mint">E</i><span>Ece</span></div>
-                  <div class="sb-member"><i class="av av-berry">D</i><span>Deniz</span></div>
-                  <div class="sb-member"><i class="av av-zinc">B</i><span>Sen</span></div>
-                </div>
+              <h2
+                id="features-title"
+                class="display-title reveal"
+                tabindex="-1"
+              >
+                Sen konuş.<br /><span>Gerisi Sesli’de.</span>
+              </h2>
+            </div>
+            <p class="section-description reveal">
+              Bir oyun gecesi, uzun bir muhabbet ya da birlikte çalışma.
+              Buluşacağın yer hazır.
+            </p>
+          </div>
+          <div
+            class="feature-grid"
+            data-horizontal-scroll
+            tabindex="0"
+            aria-label="Özellik kartları; sağa kaydırarak keşfet"
+          >
+            <article class="glass feature-card audio-card reveal">
+              <div class="card-top">
+                <span class="icon-tile"
+                  ><svg class="icon"><use href="#sound" /></svg></span
+                ><span class="tiny-label">01 / SES DENEYİMİ</span>
               </div>
-
-              <div class="sb-footer">
-                <span class="status-dot"></span>
-                <span id="conn-status">Sese bağlısın</span>
+              <h3>Sesinle orada ol.</h3>
+              <p>
+                Ses kanallarına tek tıkla katıl. WebRTC ile konuş, cihazında
+                çalışan gürültü engelleme ile sohbetine odaklan.
+              </p>
+              <div class="mini-wave" data-wave aria-hidden="true"></div>
+              <div class="card-footer">
+                <span class="live-dot"></span> Sohbetin akışını bozma.
               </div>
-            </aside>
-
-            <!-- Main Call Stage -->
-            <div class="studio-main">
-              <div class="call-header">
+            </article>
+            <article class="glass feature-card controls-card reveal">
+              <div class="card-top">
+                <span class="icon-tile"
+                  ><svg class="icon"><use href="#mic" /></svg></span
+                ><span class="tiny-label">02 / KONTROL SENDE</span>
+              </div>
+              <h3>Kendi sesini bul.</h3>
+              <p>
+                Mikrofonunu yönet. Mikrofon ve çıkış cihazı seçimleriyle kendi
+                ses alanını oluştur.
+              </p>
+              <div
+                class="device-preview"
+                aria-label="Ses kontrolü temsili görünümü"
+              >
                 <div>
-                  <strong>Sohbet odası</strong>
-                  <span>3 katılımcı</span>
+                  <span>GİRİŞ</span><strong>Mikrofon <span>⌄</span></strong>
                 </div>
-                <span class="rn-badge" id="stage-rn-badge">RNNoise · 48 kHz</span>
-              </div>
-
-              <div class="call-grid" role="group" aria-label="Katılımcı seç ve kişisel ses seviyesini ayarla">
-                <button type="button" class="call-card is-selected is-speaking" data-user="Ece" data-role="Kurucu" data-vol="120">
-                  <span class="cc-avatar av-mint">E</span>
-                  <span class="cc-name">Ece</span>
-                  <span class="cc-meta">Kurucu · <b id="vol-tag-Ece">%120</b></span>
-                </button>
-                <button type="button" class="call-card" data-user="Deniz" data-role="Moderatör" data-vol="85">
-                  <span class="cc-avatar av-berry">D</span>
-                  <span class="cc-name">Deniz</span>
-                  <span class="cc-meta">Moderatör · <b id="vol-tag-Deniz">%85</b></span>
-                </button>
-                <button type="button" class="call-card" data-user="Sen" data-role="Üye" data-vol="100">
-                  <span class="cc-avatar av-zinc">B</span>
-                  <span class="cc-name">Sen</span>
-                  <span class="cc-meta">Üye · <b id="vol-tag-Sen">%100</b></span>
-                </button>
-              </div>
-
-              <div class="wave-panel">
-                <canvas id="wave-canvas" width="760" height="72" aria-hidden="true"></canvas>
-              </div>
-
-              <div class="studio-dock">
-                <div class="dock-mixer">
-                  <label for="mixer-range">
-                    <span id="mixer-user">Ece</span>
-                    <small id="mixer-role">Kurucu</small>
-                  </label>
-                  <input id="mixer-range" type="range" min="0" max="200" value="120" aria-label="Seçili katılımcı ses seviyesi">
-                  <output id="mixer-value" for="mixer-range">%120</output>
+                <div>
+                  <span>ÇIKIŞ</span><strong>Kulaklık <span>⌄</span></strong>
                 </div>
-
-                <div class="dock-actions">
-                  <button type="button" class="dock-btn is-on" id="ctrl-mic" aria-pressed="true" title="Mikrofon (Ctrl+M)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-                    <span>Mikrofon</span>
-                  </button>
-                  <button type="button" class="dock-btn" id="ctrl-deafen" aria-pressed="false" title="Yerel sağırlaştır">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
-                    <span>Sağırlaştır</span>
-                  </button>
-                  <button type="button" class="dock-btn" id="ctrl-share" aria-pressed="false" title="Ekran paylaşımı">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-                    <span>Yayın</span>
-                  </button>
-                </div>
+                <div class="level-preview"><span></span><i></i></div>
               </div>
+            </article>
+            <article class="glass feature-card community-card reveal">
+              <div class="card-top">
+                <span class="icon-tile"
+                  ><svg class="icon"><use href="#screen" /></svg></span
+                ><span class="tiny-label">03 / BİRLİKTE</span>
+              </div>
+              <h3>Kendi alanını kur.</h3>
+              <p>
+                Sunucunu oluştur, ses ve metin kanallarını düzenle. Ekranını
+                paylaş, birlikte izle. Arkadaş ekle, özel mesaj gönder.
+              </p>
+              <div class="chat-preview" aria-hidden="true">
+                <span>Bu akşam burada mıyız?</span
+                ><span>Her zamanki odada. ✨</span>
+              </div>
+            </article>
+          </div>
+          <div class="feature-bottom reveal">
+            <span><b>01</b> Sesli’yi aç.</span
+            ><svg class="icon"><use href="#arrow" /></svg
+            ><span><b>02</b> Ekibini topla.</span
+            ><svg class="icon"><use href="#arrow" /></svg
+            ><span><b>03</b> Sese katıl.</span
+            ><button class="text-link" data-open="guide">
+              Nasıl başlanır? ↗
+            </button>
+          </div>
+        </div>
+      </section>
+      <section class="panel" id="surum" aria-labelledby="versions-title" inert>
+        <div class="panel-content versions-layout">
+          <div class="section-intro">
+            <div>
+              <div class="kicker reveal">
+                <span class="live-dot"></span> GELİŞMEYE DEVAM
+              </div>
+              <h2
+                id="versions-title"
+                class="display-title reveal"
+                tabindex="-1"
+              >
+                Her sürümde<br /><span>biraz daha yakın.</span>
+              </h2>
+            </div>
+            <div class="version-intro reveal">
+              <p class="section-description">
+                En son kararlı sürümün notları,<br />doğrudan GitHub’dan.
+              </p>
+              <p id="release-status" role="status">
+                Güncel sürüm bilgisi alınıyor…
+              </p>
             </div>
           </div>
+          <div
+            id="release-timeline"
+            class="release-timeline reveal"
+            data-horizontal-scroll
+            role="group"
+            aria-label="Sürüm zaman çizelgesi"
+          >
+            <a
+              class="version-stop"
+              href="https://github.com/Brkcvnt/sesli/releases"
+              >GitHub sürümleri ↗</a
+            >
+          </div>
+          <article class="glass release-card reveal">
+            <div class="release-sidebar">
+              <span class="pill" id="release-badge">SON KARARLI SÜRÜM</span>
+              <h3 id="release-title">Sesli’nin son sürümü</h3>
+              <time id="release-date"></time>
+              <div class="release-actions">
+                <a
+                  id="release-download"
+                  class="button primary magnetic"
+                  href="https://github.com/Brkcvnt/sesli/releases/latest"
+                  ><span>Bu sürümü indir</span
+                  ><svg class="icon"><use href="#download" /></svg></a
+                ><a
+                  id="release-link"
+                  class="text-link"
+                  href="https://github.com/Brkcvnt/sesli/releases/latest"
+                  target="_blank"
+                  rel="noopener"
+                  >GitHub’da sürümü gör ↗</a
+                >
+              </div>
+            </div>
+            <div class="release-body">
+              <div class="notes-heading">
+                <span class="tiny-label">BU SÜRÜMDE NELER VAR?</span>
+                <div class="note-controls">
+                  <span id="notes-counter" aria-live="polite">01 / 01</span>
+                  <button data-notes="-1" aria-label="Önceki not sayfası">
+                    ←</button
+                  ><button data-notes="1" aria-label="Sonraki not sayfası">
+                    →
+                  </button>
+                </div>
+              </div>
+              <div
+                class="notes-viewport"
+                data-horizontal-scroll
+                tabindex="0"
+                aria-label="Sürüm notları; devamı için sağa kaydır"
+              >
+                <div id="release-notes">
+                  Sürüm notlarına GitHub üzerinden ulaşabilirsin.
+                </div>
+              </div>
+              <span class="notes-hint">TÜM YENİLİKLERİ KEŞFET →</span>
+            </div>
+          </article>
         </div>
-        <p class="stage-caption" id="stage-caption">Katılımcıya tıkla, ses seviyesini %0–%200 dene veya klavyeden <kbd>Ctrl</kbd>+<kbd>M</kbd> bas.</p>
-      </div>
-    </section>
-
-    <!-- Quiet Architectural Spec Bar -->
-    <div class="spec-strip wrap" aria-label="Öne çıkan teknik değerler">
-      <div><strong>48 kHz</strong><span>RNNoise gürültü filtresi</span></div>
-      <div><strong>%0–%200</strong><span>Kişi başı yerel ses</span></div>
-      <div><strong>1080p / 60</strong><span>WebRTC ekran yayını</span></div>
-      <div><strong>MIT</strong><span>Tamamen açık kaynak</span></div>
-    </div>
-
-    <!-- Features Matrix (1px architectural grid) -->
-    <section class="section wrap" id="ozellikler">
-      <div class="sec-head">
-        <span class="kicker">Özellikler</span>
-        <h2>Gereksiz hiçbir şey yok.<br>İhtiyacın olan her şey burada.</h2>
-      </div>
-
-      <div class="matrix">
-        <article class="cell">
-          <div class="cell-head">
-            <span class="cell-num">01</span>
-            <button type="button" class="seg-toggle is-on" id="rnnoise-toggle" aria-pressed="true">RNNoise: Açık</button>
+      </section>
+      <section class="panel" id="indir" aria-labelledby="download-title" inert>
+        <div class="panel-content downloads-layout">
+          <div class="section-intro">
+            <div>
+              <div class="kicker reveal">BİR TIK UZAĞINDA</div>
+              <h2
+                id="download-title"
+                class="display-title reveal"
+                tabindex="-1"
+              >
+                Odayı kur.<br /><span>Sohbet kendiliğinden gelir.</span>
+              </h2>
+            </div>
+            <p class="section-description reveal">
+              Cihazını seç. Sesli’yi indir.<br />Arkadaşlarını çağır.
+            </p>
           </div>
-          <h3>Temiz ve doğal ses.</h3>
-          <p>Otomatik mikrofon kazancı kapalı, yankı engelleme açık. Cihazda çalışan RNNoise filtresi arka plan sesini bastırır; yüklenemezse tarayıcı filtresine düşer.</p>
-          <div class="mini-eq" id="eq-stage" aria-hidden="true">
-            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          <div
+            class="download-grid"
+            data-horizontal-scroll
+            tabindex="0"
+            aria-label="Windows, Linux ve Android indirmeleri; sağa kaydırarak cihazını seç"
+          >
+            <article class="glass download-card reveal">
+              <div class="download-heading">
+                <span class="os-icon">⊞</span>
+                <div>
+                  <h3>Windows</h3>
+                  <span>MASAÜSTÜNDE BULUŞALIM</span>
+                </div>
+              </div>
+              <p>Windows 11 / build 20348+<br />WebView2 Runtime gerekir.</p>
+              <div data-download="Sesli-Kurulum.exe">
+                <a
+                  class="button primary magnetic"
+                  href="https://github.com/Brkcvnt/sesli/releases/latest"
+                  >Windows sürümleri ↗</a
+                >
+              </div>
+              <div
+                class="alternate"
+                data-download="Sesli-Kurulum-ARM64.exe"
+              ></div>
+              <small
+                >Authenticode imzasızdır; SmartScreen uyarısı görülebilir. Paket
+                özetleri SHA256SUMS.txt dosyasındadır.</small
+              >
+            </article>
+            <article class="glass download-card reveal">
+              <div class="download-heading">
+                <span class="os-icon">◈</span>
+                <div>
+                  <h3>Linux</h3>
+                  <span>KENDİ SİSTEMİN. KENDİ SESİN.</span>
+                </div>
+              </div>
+              <p>
+                Debian / Ubuntu için .deb<br />Diğer dağıtımlar için Flatpak.
+              </p>
+              <div data-download="Sesli-Linux.deb">
+                <a
+                  class="button primary magnetic"
+                  href="https://github.com/Brkcvnt/sesli/releases/latest"
+                  >Linux sürümleri ↗</a
+                >
+              </div>
+              <div class="alternate" data-download="Sesli-Linux.flatpak"></div>
+              <small>Sistem sesi gönderimi desteklenmez.</small>
+            </article>
+            <article class="glass download-card reveal">
+              <div class="download-heading">
+                <span class="os-icon">◉</span>
+                <div>
+                  <h3>Android</h3>
+                  <span>SOHBETİN CEBİNDE</span>
+                </div>
+              </div>
+              <p>
+                Android 10+ ekran ve ses paylaşımı.<br />720p/1080p · 30/60 FPS
+                hedefi.
+              </p>
+              <div data-download="Sesli-Android.apk">
+                <a
+                  class="button primary magnetic"
+                  href="https://github.com/Brkcvnt/sesli/releases/latest"
+                  >Android sürümleri ↗</a
+                >
+              </div>
+              <small
+                >Kalıcı anahtarla imzalı APK. Android 8/9 ekranı sessiz
+                paylaşır; mağaza dışı kurulum izni gerekebilir.</small
+              >
+            </article>
           </div>
-        </article>
-
-        <article class="cell">
-          <div class="cell-head">
-            <span class="cell-num">02</span>
-            <span class="cell-meta" id="quality-readout">1080p · 60 FPS</span>
+          <div class="ecosystem reveal">
+            <a
+              href="https://sesli-brkcvnt.onrender.com/"
+              target="_blank"
+              rel="noopener"
+              ><span class="live-dot"></span> Kurulumsuz katıl.
+              <strong>Sesli Web ↗</strong></a
+            ><a
+              href="https://github.com/Brkcvnt/sesli"
+              target="_blank"
+              rel="noopener"
+              ><svg class="icon"><use href="#github" /></svg> GitHub / Açık
+              kaynak ↗</a
+            ><button class="text-link" data-open="faq">
+              Sık sorulanlar ↗
+            </button>
           </div>
-          <h3>Ekran ve sistem sesi.</h3>
-          <p>Windows’ta WASAPI loopback, Android 10+’ta MediaProjection ve AudioPlaybackCapture. Kendi görüşme sesin hariç tutularak oyun ve medya sesi aktarılır.</p>
-          <div class="seg-group" role="group" aria-label="Yayın kalitesi">
-            <button type="button" class="seg-btn is-active" data-q="1080p · 60 FPS">1080/60</button>
-            <button type="button" class="seg-btn" data-q="1080p · 30 FPS">1080/30</button>
-            <button type="button" class="seg-btn" data-q="720p · 60 FPS">720/60</button>
-            <button type="button" class="seg-btn" data-q="720p · 30 FPS">720/30</button>
-          </div>
-        </article>
-
-        <article class="cell">
-          <div class="cell-head">
-            <span class="cell-num">03</span>
-            <span class="cell-meta">Cihazında saklanır</span>
-          </div>
-          <h3>Kişisel ses kontrolü.</h3>
-          <p>Her katılımcı için %0–%200 ses, yerel susturma ve iki yönlü yerel sağırlaştırma. Mikrofon testi hoparlöre ses vermeden çalışır; çıkış seçimi desteklenir.</p>
-        </article>
-
-        <article class="cell">
-          <div class="cell-head">
-            <span class="cell-num">04</span>
-            <span class="cell-meta">Sunucu doğrulamalı</span>
-          </div>
-          <h3>Rol ve sunucu yönetimi.</h3>
-          <p>Kurucu ve moderatör hiyerarşisi, kilitli özel kanallar, açılır-kapanır kategoriler, sunucuya özel ad/avatar, taşıma, susturma ve yasaklama.</p>
-        </article>
-
-        <article class="cell">
-          <div class="cell-head">
-            <span class="cell-num">05</span>
-            <span class="cell-meta">AES-256-GCM</span>
-          </div>
-          <h3>Güvenli ve sana ait.</h3>
-          <p>İki adımlı doğrulama anahtarları AES-256-GCM ile şifrelenir. PostgreSQL veya SQLite ile çalışır; hesap başına en fazla 100 kişisel sunucu açılabilir.</p>
-        </article>
-
-        <article class="cell">
-          <div class="cell-head">
-            <span class="cell-num">06</span>
-            <span class="cell-meta">Ctrl + M</span>
-          </div>
-          <h3>Kesintisiz sohbet.</h3>
-          <p>Metin kanallarında gezerken ses ve yayın kopmaz. Arkadaşlık istekleri, özel mesajlar, 2 MB dosya önizleme ve bahsetmeler tek pencerede.</p>
-        </article>
-      </div>
-    </section>
-
-    <!-- Downloads Section -->
-    <section class="section wrap" id="indir">
-      <div class="sec-head sec-head-row">
-        <div>
-          <span class="kicker">İndir</span>
-          <h2>Cihazını seç.</h2>
-        </div>
-        <div class="release-status-wrap">
-          <span class="status-dot"></span>
-          <span id="release-status" role="status">Sürüm bilgisi alınıyor…</span>
-        </div>
-      </div>
-
-      <div class="dl-grid">
-        <article class="dl-card" data-os="windows">
-          <div class="dl-top">
-            <h3>Windows</h3>
-            <span class="rec-tag" hidden>Önerilen</span>
-          </div>
-          <p>Windows 11 / build 20348+ · WebView2 Runtime gerekir. Yerel WASAPI sistem sesi yakalama.</p>
-          <div data-download="Sesli-Kurulum.exe" class="dl-slot">
-            <a class="btn btn-light btn-md" href="https://github.com/Brkcvnt/sesli/releases/latest">Windows için indir</a>
-          </div>
-          <div data-download="Sesli-Kurulum-ARM64.exe" class="dl-alt"></div>
-          <small>Authenticode imzasızdır; SmartScreen uyarısı çıkabilir. SHA256SUMS.txt ile doğrula.</small>
-        </article>
-
-        <article class="dl-card" data-os="linux">
-          <div class="dl-top">
-            <h3>Linux</h3>
-            <span class="rec-tag" hidden>Önerilen</span>
-          </div>
-          <p>Debian / Ubuntu için .deb, CachyOS / Arch ve diğer dağıtımlar için GPG imzalı Flatpak.</p>
-          <div data-download="Sesli-Linux.deb" class="dl-slot">
-            <a class="btn btn-light btn-md" href="https://github.com/Brkcvnt/sesli/releases/latest">Linux için indir</a>
-          </div>
-          <div data-download="Sesli-Linux.flatpak" class="dl-alt"></div>
-          <small>Linux sistem sesi gönderimi bu sürümde desteklenmez.</small>
-        </article>
-
-        <article class="dl-card" data-os="android">
-          <div class="dl-top">
-            <h3>Android</h3>
-            <span class="rec-tag" hidden>Önerilen</span>
-          </div>
-          <p>Android 10+ MediaProjection ve AudioPlaybackCapture ile 720p/1080p · 30/60 FPS ekran ve ses paylaşımı.</p>
-          <div data-download="Sesli-Android.apk" class="dl-slot">
-            <a class="btn btn-light btn-md" href="https://github.com/Brkcvnt/sesli/releases/latest">Android için indir</a>
-          </div>
-          <div class="dl-alt"><span class="dl-muted">Kalıcı anahtarla imzalı APK</span></div>
-          <small>Android 8/9 ekranı sessiz paylaşır. Mağaza dışı kurulum izni gerekebilir.</small>
-        </article>
-      </div>
-
-      <div class="web-row">
-        <p><strong>Kurulum istemiyor musun?</strong> Doğrudan tarayıcından hesap açıp katılabilirsin.</p>
-        <a class="btn btn-ghost btn-sm" href="https://sesli-brkcvnt.onrender.com/" target="_blank" rel="noopener">Sesli Web’i aç ↗</a>
-      </div>
-    </section>
-
-    <!-- Release Notes -->
-    <section class="section wrap" id="surum">
-      <div class="split">
-        <div>
-          <span class="kicker">Yenilikler</span>
-          <h2>Son kararlı sürüm.</h2>
-          <p class="split-copy">Paket bağlantıları, dosya boyutları ve yayın notları doğrudan GitHub’dan otomatik alınır.</p>
-          <div class="split-links">
-            <a id="release-link" class="link-arrow" href="https://github.com/Brkcvnt/sesli/releases/latest" target="_blank" rel="noopener">GitHub’da sürümü gör ↗</a>
-            <a class="link-muted" href="https://github.com/Brkcvnt/sesli/blob/main/RELEASE_NOTES.md" target="_blank" rel="noopener">0.5.0 notları ↗</a>
+          <div class="download-credits reveal">
+            <span
+              >Geliştiren: <b>Brkcvnt</b> <i>·</i> Tasarım:
+              <b>Xantheos</b></span
+            ><span>Türkçe & açık kaynak. MIT lisansı.</span>
           </div>
         </div>
-
-        <article class="notes-box">
-          <div class="notes-head">
-            <h3 id="release-title">Sesli’nin son sürümü</h3>
-            <span id="release-date"></span>
-          </div>
-          <div id="release-notes" class="notes-body">Sürüm notlarına GitHub üzerinden ulaşabilirsin.</div>
-        </article>
-      </div>
-    </section>
-
-    <!-- FAQ -->
-    <section class="section wrap" id="sss">
-      <div class="split">
-        <div>
-          <span class="kicker">Sık sorulanlar</span>
-          <h2>Aklında kalmasın.</h2>
-        </div>
-
-        <div class="faq">
-          <details>
-            <summary>Sesli ücretsiz ve açık kaynak mı?<i aria-hidden="true"></i></summary>
-            <p>Evet. MIT lisanslıdır; kaynak kodunu GitHub’da inceleyebilir ve kendi sunucunda çalıştırabilirsin.</p>
-          </details>
-          <details>
-            <summary>Uygulama indirmeden kullanabilir miyim?<i aria-hidden="true"></i></summary>
-            <p>Evet. Sesli Web üzerinden mikrofon izniyle sohbete katılabilirsin. Ekran ve sistem sesi desteği tarayıcıya göre değişir.</p>
-          </details>
-          <details>
-            <summary>Hangi cihazlarda sistem sesi paylaşılıyor?<i aria-hidden="true"></i></summary>
-            <p>Windows’ta WASAPI loopback, Android 0.5.0’da Android 10+ AudioPlaybackCapture ile izin veren oyun ve medya uygulamalarının sesi aktarılır. Linux sistem sesi gönderimi bu sürümde desteklenmez.</p>
-          </details>
-          <details>
-            <summary>İndirme bağlantıları güncel mi?<i aria-hidden="true"></i></summary>
-            <p>Sayfa son kararlı GitHub sürümünü otomatik kontrol eder ve yalnızca resmi paket adreslerini doğrular. API erişilemezse dağıtımdaki yedek <code>updates.json</code> kullanılır.</p>
-          </details>
-          <details>
-            <summary>Web sürümü ilk açılışta neden geç açılabilir?<i aria-hidden="true"></i></summary>
-            <p>Ücretsiz barındırma servisi bir süre kullanılmadığında uykuya geçebilir; ilk açılış bu yüzden birkaç saniye sürebilir.</p>
-          </details>
+      </section>
+    </main>
+    <footer class="hud">
+      <div class="hud-line">
+        <div
+          class="progress-track"
+          role="progressbar"
+          aria-label="Sahneler arasında ilerleme"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+        >
+          <span id="progress-fill"></span>
         </div>
       </div>
-    </section>
-  </main>
-
-  <!-- Minimal Architectural Footer -->
-  <footer class="footer wrap">
-    <div class="footer-left">
-      <a class="brand" href="#">
-        <img src="icon-512.png?v=0.5.0-3" alt="" width="20" height="20">
-        <span>sesli</span>
-      </a>
-      <span class="footer-credit">Geliştiren: Brkcvnt · Tasarım: Xantheos · MIT</span>
-    </div>
-    <div class="footer-links">
-      <a href="https://github.com/Brkcvnt/sesli" target="_blank" rel="noopener">GitHub</a>
-      <a href="https://github.com/Brkcvnt/sesli/releases/latest" target="_blank" rel="noopener">Sürümler</a>
-      <a href="https://sesli-brkcvnt.onrender.com/" target="_blank" rel="noopener">Web</a>
-    </div>
-  </footer>
-</body>
+      <div class="hud-body">
+        <div class="scene-counter">
+          <strong id="scene-number">01</strong><span>/ 04</span
+          ><span id="scene-name">Giriş</span>
+        </div>
+        <nav class="scene-dots" aria-label="Sahne seç">
+          <a href="#giris" aria-label="01 Giriş" aria-current="page"
+            ><span></span><b>Giriş</b></a
+          ><a href="#ozellikler" aria-label="02 Özellikler"
+            ><span></span><b>Özellikler</b></a
+          ><a href="#surum" aria-label="03 Sürümler"
+            ><span></span><b>Sürümler</b></a
+          ><a href="#indir" aria-label="04 İndir"><span></span><b>İndir</b></a>
+        </nav>
+        <div class="hud-arrows">
+          <span>KEŞFET</span
+          ><button id="previous-panel" aria-label="Önceki sahne" disabled>
+            <svg class="icon"><use href="#arrow" /></svg></button
+          ><button id="next-panel" aria-label="Sonraki sahne">
+            <svg class="icon"><use href="#arrow" /></svg>
+          </button>
+        </div>
+      </div>
+    </footer>
+    <div
+      id="scene-announcement"
+      class="sr-only"
+      role="status"
+      aria-live="polite"
+    ></div>
+    <dialog id="guide" class="info-dialog" aria-labelledby="guide-title">
+      <header>
+        <h2 id="guide-title">Üç adım. Bir sürü muhabbet.</h2>
+        <button data-close aria-label="Pencereyi kapat">×</button>
+      </header>
+      <div class="info-pages" data-horizontal-scroll tabindex="0">
+        <article>
+          <span class="kicker">01 / SESLİ’Yİ AÇ</span>
+          <h3>Bir merhaba ile başlar.</h3>
+          <p>Uygulamayı indir veya tarayıcıdan açıp hesabını oluştur.</p>
+        </article>
+        <article>
+          <span class="kicker">02 / EKİBİNİ TOPLA</span>
+          <h3>Kendi topluluğun.</h3>
+          <p>Sunucunu kur, davet bağlantını arkadaşlarınla paylaş.</p>
+        </article>
+        <article>
+          <span class="kicker">03 / SESE KATIL</span>
+          <h3>Hadi, buluşalım.</h3>
+          <p>Bir ses kanalına tıkla. Mikrofon iznini ver, sohbete başla.</p>
+        </article>
+      </div>
+      <p class="dialog-hint">Tüm adımlar için sağa kaydır →</p>
+    </dialog>
+    <dialog id="faq" class="info-dialog" aria-labelledby="faq-title">
+      <header>
+        <h2 id="faq-title">Aklında kalmasın.</h2>
+        <button data-close aria-label="Pencereyi kapat">×</button>
+      </header>
+      <div class="info-pages" data-horizontal-scroll tabindex="0">
+        <article>
+          <h3>Sesli açık kaynak mı?</h3>
+          <p>
+            Evet. Sesli MIT lisanslıdır. Kaynak kodunu GitHub’da
+            inceleyebilirsin.
+          </p>
+          <h3>Uygulama indirmem gerekiyor mu?</h3>
+          <p>
+            Tarayıcından da katılabilirsin. Mikrofon için izin vermen gerekir.
+            Ekran ve sistem sesi desteği cihazına ve tarayıcına göre değişir.
+          </p>
+        </article>
+        <article>
+          <h3>Her cihazdan ekran paylaşabilir miyim?</h3>
+          <p>
+            Windows’ta WASAPI ile sistem sesi paylaşılır. Android 10+’ta ekran
+            ve yakalamaya izin veren oyun/medya uygulamalarının sesi paylaşılır;
+            Sesli’nin kendi görüşme sesi hariç tutulur. Android 8/9 ekranı
+            sessiz paylaşır. Korumalı içerik desteklenmez. Linux’ta sistem sesi
+            gönderimi desteklenmez. Gerçek FPS cihazına ve bağlantına bağlıdır.
+          </p>
+        </article>
+        <article>
+          <h3>İndirmeler güncel mi?</h3>
+          <p>
+            Bu sayfa son kararlı GitHub sürümünü otomatik kontrol eder. Sürüm
+            numarası, paket bağlantıları ve yayın notları yeni sürüm
+            yayınlandığında güncellenir.
+          </p>
+          <h3>Web uygulaması neden geç açılıyor?</h3>
+          <p>
+            Ücretsiz sunucu bir süre kullanılmadığında uykuya geçebilir. İlk
+            açılış bu nedenle daha uzun sürebilir.
+          </p>
+        </article>
+      </div>
+      <p class="dialog-hint">Diğer sorular için sağa kaydır →</p>
+    </dialog>
+    <noscript
+      ><div class="noscript-note">
+        Yatay gezinme için JavaScript’i aç.
+        <a href="https://github.com/Brkcvnt/sesli/releases/latest"
+          >Sesli’yi GitHub’dan indir ↗</a
+        >
+      </div></noscript
+    >
+  </body>
 </html>

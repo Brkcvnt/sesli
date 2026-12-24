@@ -2,11 +2,17 @@ name: Sesli website
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'test/site.test.js', '.github/workflows/site.yml']
+    paths:
+      [
+        "site/**",
+        "test/site.test.js",
+        "site/browser-check.cjs",
+        ".github/workflows/site.yml",
+      ]
   release:
     types: [published, edited]
   schedule:
-    - cron: '23 6 * * *'
+    - cron: "23 6 * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,7 +32,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - run: node --test test/site.test.js
+      - run: node site/browser-check.cjs
       - name: Refresh release metadata and preserve signed Flatpak distribution
         env:
           GH_TOKEN: ${{ github.token }}
@@ -34,6 +44,7 @@ jobs:
           FLATPAK_GPG_KEY_ID: ${{ secrets.FLATPAK_GPG_KEY_ID }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/releases/latest" > site/updates.json
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=8" > site/releases.json
           tag=$(node -p "JSON.parse(require('fs').readFileSync('site/updates.json')).tag_name")
           gh release download "$tag" --pattern Sesli-Linux.flatpak --dir /tmp/sesli-release
           test -n "$FLATPAK_GPG_PRIVATE_KEY" && test -n "$FLATPAK_GPG_KEY_ID"
