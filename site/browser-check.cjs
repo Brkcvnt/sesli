@@ -260,6 +260,49 @@ const { chromium } = require(process.env.SITE_PLAYWRIGHT || "@playwright/test");
       "ozellikler",
     );
     await touch.close();
+    const updating = await browser.newPage({ reducedMotion: "reduce" });
+    await updating.clock.install();
+    let current = source;
+    await updating.route("https://api.github.com/**", (route) =>
+      route.fulfill({
+        json: route.request().url().endsWith("/latest")
+          ? current
+          : [current, source],
+      }),
+    );
+    await updating.goto(url + "/#surum");
+    await updating.waitForFunction(
+      (tag) =>
+        document.querySelector("#release-title")?.textContent.includes(tag),
+      source.tag_name,
+    );
+    current = {
+      ...source,
+      tag_name: "v99.0.0",
+      name: "Sesli v99.0.0",
+      body: "Yeni sürüm otomatik görüntülenir.",
+      assets: source.assets.map((asset) => ({
+        ...asset,
+        browser_download_url: asset.browser_download_url.replace(
+          source.tag_name,
+          "v99.0.0",
+        ),
+      })),
+    };
+    await updating.clock.fastForward(5 * 60 * 1000);
+    await updating.waitForFunction(
+      () =>
+        document.querySelector("#release-title")?.textContent ===
+        "Sesli v99.0.0",
+    );
+    assert.ok(
+      (
+        await updating
+          .locator('[data-download="Sesli-Android.apk"] a')
+          .getAttribute("href")
+      ).includes("/v99.0.0/"),
+    );
+    await updating.close();
     assert.equal(
       await page
         .locator('[data-download] a[href*="/releases/download/"]')

@@ -122,7 +122,9 @@ async function refreshRelease() {
       latest = await getJSON("./updates.json");
       releaseAssets(latest);
     }
+    const followingLatest = !selectedTag || selectedTag === latestTag;
     latestTag = latest.tag_name;
+    if (followingLatest) selectedTag = latestTag;
     showDownloads(latest);
     document.querySelector("#release-status").textContent =
       `${latestTag} · Son kararlı sürüm`;
