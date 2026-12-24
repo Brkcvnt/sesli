@@ -43,6 +43,14 @@ test("kullanıcı menüsü yetkileri, kişisel ses ayarları, cihaz testi ve öz
     await expect(owner.getByLabel("Sunucuda sustur", { exact: true })).toBeVisible();
     await expect(owner.getByText("Roller", { exact: true })).toBeVisible();
     await owner.locator("#person-close").click();
+    await owner.locator("#manage-roles").click(); await owner.locator("#role-name").fill(names[1]); await owner.locator("#role-value").selectOption("moderator");
+    await owner.locator("#roles-form").getByRole("button", { name: "Kaydet", exact: true }).click();
+    await expect(member.locator("#manage-bans")).toBeVisible();
+    await member.locator("#online-users").getByRole("button", { name: names[0] + " kullanıcı işlemleri", exact: true }).click();
+    await expect(member.locator("#person-dialog")).toBeVisible();
+    await owner.locator("#manage-roles").click(); await owner.locator("#role-name").fill(names[1]); await owner.locator("#role-value").selectOption("member");
+    await owner.locator("#roles-form").getByRole("button", { name: "Kaydet", exact: true }).click();
+    await expect(member.locator("#person-dialog")).not.toBeVisible();
     await member.locator(".audio-settings > summary").click(); await member.locator("#noise").uncheck();
     await member.locator("#open-audio-settings").click();
     for (const [id, value] of [["input-volume", "125"], ["output-volume", "75"]]) await member.locator("#" + id).evaluate((input, value) => { input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); }, value);

@@ -205,7 +205,8 @@ test(
         .prepare("SELECT tablename FROM pg_tables WHERE schemaname='sesli'")
         .all()
     ).map((row) => row.tablename.replace(/"/g, '""'));
-    assert.equal(tables.length, 15);
+    assert.equal(tables.length, 17);
+    assert.ok(tables.includes("server_profiles") && tables.includes("server_bans"));
     let app;
     try {
       await db.exec(

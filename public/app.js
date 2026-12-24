@@ -362,7 +362,9 @@ async function applySettings(value) {
 $("quality").onchange = saveSettings;
 $("share-audio").onchange = saveSettings;
 socket.on("settings", applySettings);
+function closeServerDialogs() { for (const dialog of ["person-dialog", "server-profile-dialog", "roles-dialog", "bans-dialog", "channel-dialog"]) $(dialog).close(); }
 async function selectServer(id) {
+  closeServerDialogs();
   if (!me) return;
   generation++;
   stopVoice();
@@ -536,6 +538,8 @@ socket.on("state", (next) => {
   syncPeers();
 });
 socket.on("servers", (servers) => {
+  const before = state.servers.find(server => server.id === serverId), after = servers.find(server => server.id === serverId);
+  if (before?.role !== after?.role || before?.owner !== after?.owner) closeServerDialogs();
   state.servers = servers;
   render();
 });
