@@ -153,12 +153,6 @@ svg.icon {
   bottom: -600px;
   background: radial-gradient(ellipse, #0799ad25, transparent 66%);
 }
-.grain {
-  position: absolute;
-  inset: 0;
-  opacity: 0.025;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' d='M0 0h180v180H0z'/%3E%3C/svg%3E");
-}
 .topbar {
   height: var(--header);
   position: fixed;
@@ -265,6 +259,10 @@ svg.icon {
   scroll-snap-align: start;
   scroll-snap-stop: always;
   overflow: hidden;
+  /* Keep each scene rasterized independently while it slides. */
+  contain: layout paint;
+  transform: translateZ(0);
+  will-change: transform;
 }
 .panel-content {
   width: 100%;
@@ -316,23 +314,9 @@ svg.icon {
   color: var(--muted);
   max-width: 265px;
 }
-.reveal {
-  opacity: 0;
-  transform: translate3d(45px, 0, 0) scale(0.975);
-  transition:
-    transform 0.85s cubic-bezier(0.2, 0.75, 0.2, 1),
-    opacity 0.7s;
-  transition-delay: var(--delay, 0ms);
-}
-.is-active .reveal {
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
-}
 .glass {
   background: var(--glass);
   border: 1px solid var(--line);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   border-radius: 15px;
 }
 .button {
@@ -612,7 +596,6 @@ svg.icon {
   border: 1px solid #bf9ff32b;
   border-radius: 8px;
   background: #14101db3;
-  backdrop-filter: blur(20px);
   font-size: 9px;
   color: #c6bfd6;
   transform: translate3d(var(--foreground-x, 0px), 0, 0);

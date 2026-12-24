@@ -14,6 +14,11 @@ on:
   schedule:
     - cron: "23 6 * * *"
   workflow_dispatch:
+  # App releases publish Pages too; restore the latest site after older builds.
+  workflow_run:
+    workflows: [Test]
+    branches: [main]
+    types: [completed]
 permissions:
   contents: read
   pages: write
@@ -23,6 +28,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     environment:
       name: github-pages

@@ -36,13 +36,6 @@ export function initMotion() {
     );
   };
 
-  panels.forEach((panel) =>
-    panel
-      .querySelectorAll(".reveal")
-      .forEach((element, i) =>
-        element.style.setProperty("--delay", `${Math.min(i * 55, 275)}ms`),
-      ),
-  );
   document.querySelectorAll("[data-wave]").forEach((element, waveIndex) => {
     const count = waveIndex ? 24 : 62;
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

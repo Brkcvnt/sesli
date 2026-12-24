@@ -1,5 +1,5 @@
 import { releaseAssets } from "./releases.js";
-import { initMotion } from "./motion.js?v=perf1";
+import { initMotion } from "./motion.js?v=perf2";
 import { initNotes, noteSections } from "./notes.js";
 
 initMotion();

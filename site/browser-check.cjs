@@ -107,6 +107,16 @@ const { chromium } = require(process.env.SITE_PLAYWRIGHT || "@playwright/test");
     );
     await page.mouse.move(400, 300);
     await page.mouse.wheel(0, 180);
+    await page.waitForFunction(() =>
+      document.querySelector(".viewport").classList.contains("is-animating"),
+    );
+    assert.equal(
+      await page
+        .locator("#features-title")
+        .evaluate((element) => getComputedStyle(element).opacity),
+      "1",
+      "Incoming scene text must already be visible while sliding",
+    );
     await scene("ozellikler");
     await page.keyboard.press("ArrowRight");
     await scene("surum");
