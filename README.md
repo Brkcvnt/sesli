@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/logo.png" alt="Sesli logosu" width="112">
+<img src="docs/images/logo.png" alt="Sesli logosu" width="112" height="112">
 
 # Sesli
 
@@ -51,12 +51,13 @@ Ekran yayını 720p/1080p ve 30/60 FPS hedefler. Gerçek kalite cihazına ve ba�
 ## İlk bakış
 
 <div align="center">
-<img src="docs/images/desktop.png" alt="Sesli masaüstü giriş ekranı" width="740">
+<img src="docs/images/desktop.png" alt="Sesli masaüstü kanal ve sohbet ekranı" width="740">
 <br><br>
-<img src="docs/images/mobile.png" alt="Sesli mobil giriş ekranı" width="260">
+<img src="docs/images/mobile.png" alt="Sesli mobil sohbet ekranı" width="260">
+<img src="docs/images/mobile-channels.png" alt="Sesli mobil metin ve ses kanalları" width="260">
 </div>
 
-Görseller mevcut kaynak kodunun masaüstü ve mobil giriş ekranlarını gösterir.
+Görseller mevcut arayüzü örnek kullanıcılar ve mesajlarla gösterir.
 
 ## Başlamak kolay
 
