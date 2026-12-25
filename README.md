@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/sesli-logo.png" alt="Sesli logosu" width="112" height="112">
+<img src="docs/images/sesli-logo-transparent.png" alt="Sesli logosu" width="112" height="112">
 
 # Sesli
 
