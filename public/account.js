@@ -88,12 +88,18 @@ export async function authenticate() {
     e.preventDefault();
     const button = e.submitter || el("auth-submit"),
       action = button.value;
-    if (action === "delete" && !confirm("Hesabın kalıcı olarak silinsin mi?"))
+    if (action === "delete" && !confirm("Hesabın, mesajların, eklerin ve kişisel ayarların kalıcı olarak silinsin mi? Sahibi olduğun sunucuları önce silmelisin."))
       return;
     button.disabled = true;
     form.querySelectorAll('[role="tab"]').forEach(tab => { tab.disabled = true; });
     try {
       const result = await api(action);
+      if (action === "delete") {
+        try {
+          for (const key of Object.keys(localStorage))
+            if (key === "sesli:audio:" + info.name || key.startsWith("sesli:category:" + info.name + ":")) localStorage.removeItem(key);
+        } catch { /* Özel gezinmede yerel depolama kapalı olabilir. */ }
+      }
       if (result.secret) {
         el("feedback").textContent =
           "Doğrulayıcı uygulamana bu anahtarı ekle ve çıkan kodu gir. " +

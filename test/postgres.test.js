@@ -4,6 +4,29 @@ import { randomBytes } from "node:crypto";
 import { io as client } from "socket.io-client";
 import { createApp } from "../server.js";
 import { openPostgres } from "../storage.js";
+import { deleteAccountData } from "../accounts.js";
+
+test("PostgreSQL: hesap silme kanal mesajlarını ve eklerini temizler", { skip: !process.env.TEST_DATABASE_URL }, async () => {
+  process.env.SESLI_MASTER_KEY ||= randomBytes(32).toString("base64");
+  const app = await createApp(process.env.TEST_DATABASE_URL), db = await openPostgres(process.env.TEST_DATABASE_URL);
+  const name = "Delete_" + randomBytes(4).toString("hex"), id = "delete_" + randomBytes(8).toString("hex");
+  try {
+    await db.prepare("INSERT INTO accounts(name) VALUES(?)").run(name);
+    await db.prepare("INSERT INTO servers(id,name,owner) VALUES(?,?,?)").run(id, id, name);
+    await db.prepare("INSERT INTO messages VALUES(?,?,?,?,?,?)").run(id, "lounge", name, name, "personal", Date.now());
+    await db.prepare("INSERT INTO attachments VALUES(?,?,?,?)").run(id, "personal.txt", "text/plain", Buffer.from("personal"));
+    assert.ok((await deleteAccountData(db, name, true)).error);
+    await db.prepare("DELETE FROM servers WHERE id=?").run(id);
+    assert.equal((await deleteAccountData(db, name, true)).messages[0].id, id);
+    assert.equal(await db.prepare("SELECT 1 FROM attachments WHERE message=?").get(id), undefined);
+    assert.equal(await db.prepare("SELECT 1 FROM accounts WHERE name=?").get(name), undefined);
+  } finally {
+    await db.prepare("DELETE FROM messages WHERE id=?").run(id);
+    await db.prepare("DELETE FROM servers WHERE id=?").run(id);
+    await db.prepare("DELETE FROM accounts WHERE name=?").run(name);
+    await new Promise(resolve => app.io.close(resolve)); await app.closed; await db.close();
+  }
+});
 
 test(
   "PostgreSQL: işlem geri alma, özel veriler ve oturum/mesaj kalıcılığı",

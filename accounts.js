@@ -24,6 +24,19 @@ export const trustedOrigin = (req) => {
   }
 };
 
+export async function deleteAccountData(db, name, remote) {
+  return db.transaction(async () => {
+    // Lock the parent before checking ownership so a concurrent server creation cannot leave an orphan.
+    await db.prepare("SELECT name FROM accounts WHERE name=?" + (remote ? " FOR UPDATE" : "")).get(name);
+    if (await db.prepare("SELECT 1 FROM servers WHERE owner=?").get(name))
+      return { error: "Önce sahibi olduğun sunucuları sil. Diğer üyelerin verilerini bu işlemle silmiyoruz." };
+    const messages = await db.prepare("SELECT id,room FROM messages WHERE author=? OR name=?").all(name, name);
+    await db.prepare("DELETE FROM messages WHERE author=? OR name=?").run(name, name);
+    await db.prepare("DELETE FROM accounts WHERE name=?").run(name);
+    return { messages };
+  });
+}
+
 export async function accounts(app, io, file) {
   const remote = /^postgres(?:ql)?:\/\//.test(file);
   if (remote && !process.env.SESLI_MASTER_KEY)
@@ -247,7 +260,10 @@ export async function accounts(app, io, file) {
           .prepare("UPDATE accounts SET secret=NULL,last=-1 WHERE name=?")
           .run(current.name);
       } else if (action === "delete") {
-        await db.prepare("DELETE FROM accounts WHERE name=?").run(current.name);
+        const result = await deleteAccountData(db, current.name, remote);
+        if (result.error) return fail(result.error);
+        for (const message of result.messages) io.to(message.room).emit("messageChanged", { id: message.id, body: null });
+        res.clearCookie("sesli", cookieOptions(req));
       } else if (
         action === "password" &&
         typeof next === "string" &&

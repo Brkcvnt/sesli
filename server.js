@@ -28,6 +28,11 @@ export async function createApp(
   app.use(compression());
   const io = new Server(server, { maxHttpBufferSize: 256 * 1024 });
   const db = await accounts(app, io, file);
+  const lockAuthor = async name => {
+    // Pair message writes with account deletion's parent-row lock.
+    const lock = /^postgres(?:ql)?:\/\//.test(file) ? " FOR KEY SHARE" : "";
+    if (!await db.prepare("SELECT name FROM accounts WHERE name=?" + lock).get(name)) throw Error("Hesap artık etkin değil.");
+  };
   const closed = new Promise((resolve, reject) => {
     server.once("close", () => db.close().then(resolve, reject));
   });
@@ -264,6 +269,7 @@ export async function createApp(
       };
       try {
         await db.transaction(async () => {
+          await lockAuthor(name);
           await db
             .prepare("INSERT INTO messages VALUES(?,?,?,?,?,?)")
             .run(message.id, room.id, name, name, filename, message.time);
@@ -722,14 +728,11 @@ export async function createApp(
         body: body.trim().slice(0, 2000),
         time: Date.now(),
       };
-      await db
-        .prepare("INSERT INTO messages VALUES(?,?,?,?,?,?)")
-        .run(msg.id, user.room, msg.name, msg.author, msg.body, msg.time);
-      await db
-        .prepare(
-          "DELETE FROM messages WHERE room=? AND id NOT IN(SELECT id FROM messages WHERE room=? ORDER BY time DESC,id DESC LIMIT 100)",
-        )
-        .run(user.room, user.room);
+      await db.transaction(async () => {
+        await lockAuthor(user.name);
+        await db.prepare("INSERT INTO messages VALUES(?,?,?,?,?,?)").run(msg.id, user.room, msg.name, msg.author, msg.body, msg.time);
+        await db.prepare("DELETE FROM messages WHERE room=? AND id NOT IN(SELECT id FROM messages WHERE room=? ORDER BY time DESC,id DESC LIMIT 100)").run(user.room, user.room);
+      });
       io.to(user.room).emit("message", msg);
       typeof ack === "function" && ack({ ok: true });
     });
