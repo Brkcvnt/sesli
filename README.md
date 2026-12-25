@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/logo.png" alt="Sesli logosu" width="112" height="112">
+<img src="docs/images/sesli-logo.png" alt="Sesli logosu" width="112" height="112">
 
 # Sesli
 
@@ -74,4 +74,5 @@ Uygulama odaktayken **Ctrl+M** ile mikrofonunu açıp kapatabilirsin.
 Kaynak kodu MIT lisanslıdır. Geliştiren **Brkcvnt**, tasarım **Xantheos**.
 
 Uzak kurulumda kalıcı veritabanı ve TURN yapılandırması teknik belgede açıklanır. Render’ın ücretsiz geçici diski tek başına kalıcı hesap depolaması sağlamaz.
+
 
