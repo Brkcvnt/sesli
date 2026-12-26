@@ -25,7 +25,7 @@ test("hesap silme kişisel verileri atomik temizler ve diğer üyelerin verileri
       INSERT INTO blocks VALUES('Bob','Alice');
       INSERT INTO direct_messages VALUES('dm','Alice','Bob','Özel mesaj',1);
       INSERT INTO server_invitations VALUES('invite','team','Alice','Bob');
-      INSERT INTO messages VALUES('remove','lounge','Alice','Alice','Kişisel mesaj',1),('keep','lounge','Bob','Bob','Korunacak',2);
+      INSERT INTO messages(id,room,name,author,body,time) VALUES('remove','lounge','Alice','Alice','Kişisel mesaj',1),('keep','lounge','Bob','Bob','Korunacak',2);
       INSERT INTO reactions VALUES('keep','Alice','👍'),('remove','Bob','❤️');`);
     await db.prepare("INSERT INTO attachments VALUES(?,?,?,?)").run("remove", "personal.txt", "text/plain", Buffer.from("personal"));
     assert.ok((await deleteAccountData(db, "Alice", false)).error);
