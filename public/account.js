@@ -36,7 +36,7 @@ export async function authenticate() {
  <input id="account-password" type="password" name="password" placeholder="Parolan" autocomplete="current-password" required maxlength="128">
  ${info.name ? '<label for="next-password">Yeni parola</label><input id="next-password" name="next" type="password" autocomplete="new-password" placeholder="6–128 karakter" minlength="6" maxlength="128">' : ''}
  <div id="code-field" class="auth-fields"><label for="account-code">İki adımlı doğrulama kodu <span>(varsa)</span></label>
- <input id="account-code" name="code" placeholder="Doğrulayıcı uygulamandaki kod" autocomplete="one-time-code" inputmode="numeric"></div>
+ <input id="account-code" name="code" placeholder="Doğrulama veya yedek kurtarma kodu" autocomplete="one-time-code" autocapitalize="off" spellcheck="false"></div>
  <p id="password-hint" hidden>Parolan 6–128 karakter olmalı.</p>
  <p id="feedback" role="status"></p>
  ${
@@ -81,7 +81,7 @@ export async function authenticate() {
   }
   if (info.name) {
     el("account-settings").append(form);
-    el("audio-dialog").addEventListener("close", () => { form.reset(); el("feedback").textContent = ""; });
+    el("audio-dialog").addEventListener("close", () => { form.reset(); if (el("feedback")) el("feedback").textContent = ""; });
   }
   else dialog.showModal();
   form.onsubmit = async (e) => {
@@ -106,6 +106,16 @@ export async function authenticate() {
           result.secret;
         button.value = "enable";
         button.textContent = "Kodu doğrula";
+        return;
+      }
+      if (result.recoveryCodes) {
+        const panel = document.createElement("section"), title = document.createElement("h4"), codes = document.createElement("pre"), done = document.createElement("button");
+        title.textContent = "Yedek kurtarma kodların";
+        const hint = document.createElement("p"); hint.textContent = "Bu kodlar yalnızca şimdi gösterilir. Güvenli bir yere kaydet; her kod bir kez kullanılabilir.";
+        codes.textContent = result.recoveryCodes.join("\n");
+        done.type = "button"; done.textContent = "Kodları kaydettim"; done.onclick = () => location.reload();
+        panel.append(title, hint, codes, done); form.replaceChildren(panel);
+        el("audio-dialog").addEventListener("close", () => location.reload(), { once: true });
         return;
       }
       location.reload();

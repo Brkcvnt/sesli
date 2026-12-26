@@ -1,23 +1,11 @@
 // @ts-check
+import { notifyMessage } from "./messages.js";
 import { logError } from "./logger.js";
 import express from "express";
 import { randomUUID } from "node:crypto";
 import { trustedOrigin } from "./accounts.js";
-import sharp from "sharp";
-sharp.concurrency(1);
-sharp.cache({ memory: 16, files: 0, items: 16 });
-let decoding = 0;
-/** @param {Buffer} bytes @param {string} mime */
-export async function cleanImage(bytes, mime) {
-  if (decoding >= 2) throw Object.assign(Error("Görsel işleme meşgul."), { status: 503 });
-  decoding++;
-  try {
-    const image = sharp(bytes, { limitInputPixels: 16000000, failOn: "warning" }).rotate().resize({ width: 2048, height: 2048, fit: "inside", withoutEnlargement: true });
-    const result = await (mime === "image/png" ? image.png() : image.jpeg({ quality: 85 })).toBuffer();
-    if (result.length > 2 * 1024 * 1024) throw Error("Görsel çok büyük.");
-    return result;
-  } catch (error) { logError("uploads.decode", error); throw error; } finally { decoding--; }
-}
+import { cleanImage } from "./images.js";
+export { cleanImage } from "./images.js";
 /** @param {import('./contracts.js').Database} db @param {string} name @param {string} server @param {number} size @param {number} [now] */
 export async function reserveUpload(db, name, server, size, now = Date.now()) {
   const used = await db.prepare(`SELECT COALESCE(sum(length(a.content)),0) AS total,
@@ -116,7 +104,7 @@ export function registerUploads(app, file, context) {
           await lockAuthor(name);
           await reserveUpload(db, name, room.server, bytes.length);
           await db
-            .prepare("INSERT INTO messages VALUES(?,?,?,?,?,?)")
+            .prepare("INSERT INTO messages(id,room,name,author,body,time) VALUES(?,?,?,?,?,?)")
             .run(message.id, room.id, name, name, filename, message.time);
           await db
             .prepare("INSERT INTO attachments VALUES(?,?,?,?)")
@@ -132,6 +120,7 @@ export function registerUploads(app, file, context) {
         return res.status(429).json({ error: "Dosya kaydedilemedi. Günlük veya depolama kotası dolmuş olabilir." });
       }
       io.to(room.id).emit("message", message);
+      await notifyMessage(context, message);
       res.json({});
     },
   );

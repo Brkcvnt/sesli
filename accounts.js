@@ -1,3 +1,4 @@
+import { recoveryCodes, consumeRecovery } from "./recovery.js";
 import { logError } from "./logger.js";
 import { openDatabase, openPostgres, secretVault } from "./storage.js";
 import { randomBytes, createHash } from "node:crypto";
@@ -47,6 +48,7 @@ export async function accounts(app, io, file) {
   const vault = secretVault(file);
   await db.exec(`
  CREATE TABLE IF NOT EXISTS accounts(name TEXT PRIMARY KEY, password TEXT, secret TEXT, last BIGINT DEFAULT -1);
+ CREATE TABLE IF NOT EXISTS recovery_codes(name TEXT NOT NULL REFERENCES accounts(name) ON DELETE CASCADE,salt TEXT NOT NULL,hash TEXT NOT NULL,PRIMARY KEY(name,hash));
  CREATE TABLE IF NOT EXISTS admins(name TEXT PRIMARY KEY REFERENCES accounts(name) ON DELETE CASCADE);
  CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,name TEXT UNIQUE);
  `);
@@ -236,7 +238,8 @@ export async function accounts(app, io, file) {
         });
         return delta === null ? null : Math.floor(Date.now() / 30000) + delta;
       };
-      if (current.secret) {
+      let backupCodes;
+      if (current.secret && !await consumeRecovery(db, current.name, current.secret, code)) {
         const step = verify(vault.open(current.secret));
         if (
           step === null ||
@@ -263,20 +266,23 @@ export async function accounts(app, io, file) {
       ) {
         const verifiedStep = verify(session.pending);
         if (verifiedStep === null) return fail();
-        const enabled = await db
-          .prepare("UPDATE accounts SET secret=?,last=? WHERE name=? AND secret IS NULL")
-          .run(
-            vault.seal(session.pending),
-            verifiedStep,
-            current.name,
-          );
-        if (!enabled.changes) return fail("İki adımlı doğrulama değişti. Yeniden giriş yap.");
+        const generated = recoveryCodes();
+        const enabled = await db.transaction(async () => {
+          const result = await db.prepare("UPDATE accounts SET secret=?,last=? WHERE name=? AND secret IS NULL")
+            .run(vault.seal(session.pending), verifiedStep, current.name);
+          if (!result.changes) return false;
+          for (const value of generated) await db.prepare("INSERT INTO recovery_codes(name,salt,hash) VALUES(?,?,?)").run(current.name, value.salt, value.hash);
+          return true;
+        });
+        if (!enabled) return fail("İki adımlı doğrulama değişti. Yeniden giriş yap.");
+        backupCodes = generated.map(value => value.code);
         delete session.pending;
         await save(key, session);
       } else if (action === "disable" && current.secret) {
-        await db
-          .prepare("UPDATE accounts SET secret=NULL,last=-1 WHERE name=?")
-          .run(current.name);
+        await db.transaction(async () => {
+          await db.prepare("UPDATE accounts SET secret=NULL,last=-1 WHERE name=?").run(current.name);
+          await db.prepare("DELETE FROM recovery_codes WHERE name=?").run(current.name);
+        });
       } else if (action === "delete") {
         const result = await deleteAccountData(db, current.name, remote);
         if (result.error) return fail(result.error);
@@ -310,7 +316,7 @@ export async function accounts(app, io, file) {
         for (const [id, s] of sessions)
           if (s.name === current.name && (id !== key || action === "delete"))
             await revoke(id);
-        return res.json({});
+        return res.json(backupCodes ? { recoveryCodes: backupCodes } : {});
       }
     }
     await revoke(key);

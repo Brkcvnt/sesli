@@ -23,6 +23,7 @@ const events = new Set([
   "reactMessage",
   "voice",
   "sharing",
+  "watching",
   "muted",
   "signal",
 ]);

@@ -13,7 +13,7 @@ test("PostgreSQL: hesap silme kanal mesajlarını ve eklerini temizler", { skip:
   try {
     await db.prepare("INSERT INTO accounts(name) VALUES(?)").run(name);
     await db.prepare("INSERT INTO servers(id,name,owner) VALUES(?,?,?)").run(id, id, name);
-    await db.prepare("INSERT INTO messages VALUES(?,?,?,?,?,?)").run(id, "lounge", name, name, "personal", Date.now());
+    await db.prepare("INSERT INTO messages(id,room,name,author,body,time) VALUES(?,?,?,?,?,?)").run(id, "lounge", name, name, "personal", Date.now());
     await db.prepare("INSERT INTO attachments VALUES(?,?,?,?)").run(id, "personal.txt", "text/plain", Buffer.from("personal"));
     assert.ok((await deleteAccountData(db, name, true)).error);
     await db.prepare("DELETE FROM servers WHERE id=?").run(id);
@@ -235,7 +235,7 @@ test(
         .prepare("SELECT tablename FROM pg_tables WHERE schemaname='sesli'")
         .all()
     ).map((row) => row.tablename.replace(/"/g, '""'));
-    assert.equal(tables.length, 17);
+    assert.equal(tables.length, 18);
     assert.ok(tables.includes("server_profiles") && tables.includes("server_bans"));
     let app;
     try {

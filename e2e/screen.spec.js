@@ -15,6 +15,9 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }) =>
       [b, "Izleyici"],
     ]) {
       await page.addInitScript(() => {
+        const Peer = window.RTCPeerConnection;
+        window.testPeers = [];
+        window.RTCPeerConnection = class extends Peer { constructor(...args) { super(...args); window.testPeers.push(this); } };
         navigator.mediaDevices.getDisplayMedia = async (options) => {
           if (
             window.captureFailure &&
@@ -123,10 +126,16 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }) =>
         }
       });
     await expect.poll(energy).toBeGreaterThan(0.0001);
+    expect(await a.locator("#fps").inputValue()).toBe("30");
+    const videoEncoding = () => a.evaluate(() => window.testPeers.flatMap(pc => pc.getSenders()).find(sender => sender.track?.kind === "video")?.getParameters().encodings[0]);
+    await expect.poll(async () => (await videoEncoding())?.maxBitrate).toBe(1800000);
+    expect((await videoEncoding()).maxFramerate).toBe(30);
     await b
       .getByRole("button", { name: "İzlemeyi bırak", exact: true })
       .click();
     await expect(b.locator("video")).toBeHidden();
+    await expect.poll(async () => (await videoEncoding())?.active).toBe(false);
+    await expect.poll(() => a.evaluate(() => window.captureTracks.find(track => track.kind === "video").enabled)).toBe(false);
     expect(
       await b
         .locator("audio.screen-audio")
@@ -135,6 +144,8 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }) =>
     await expect(b.locator("#leave-voice")).toBeVisible();
     await expect(a.locator("#share")).toHaveText("Yayını durdur");
     await b.getByRole("button", { name: "Yayını izle", exact: true }).click();
+    await expect.poll(async () => (await videoEncoding())?.active).toBe(true);
+    await expect.poll(() => a.evaluate(() => window.captureTracks.find(track => track.kind === "video").enabled)).toBe(true);
     await expect
       .poll(() => b.locator("video").evaluate((v) => v.videoWidth))
       .toBeGreaterThan(0);

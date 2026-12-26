@@ -1,3 +1,4 @@
+import { cleanAvatar } from "./images.js";
 import { on } from "./limits.js";
 
 export async function moderation(io, db, users, { rooms, changeRooms, publish, publishServers, canManage, canModerate }) {
@@ -105,8 +106,11 @@ export async function moderation(io, db, users, { rooms, changeRooms, publish, p
         publish(server); return ack({});
       }
       if (request.action === "profile") {
-        if (typeof request.nickname !== "string" || request.nickname.trim().length > 32 || typeof request.avatar !== "string" || request.avatar.length > 64000 || (request.avatar && (!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(request.avatar) || Buffer.from(request.avatar.split(",")[1], "base64").subarray(0, 8).toString("hex") !== "89504e470d0a1a0a"))) return ack({ error: "Geçersiz sunucu profili. Avatar küçük bir PNG olmalı." });
-        await db.prepare(`INSERT INTO server_profiles(server,name,nickname,avatar) VALUES(?,?,?,?) ON CONFLICT(server,name) DO UPDATE SET nickname=excluded.nickname,avatar=excluded.avatar`).run(server, name, request.nickname.trim(), request.avatar);
+        if (typeof request.nickname !== "string" || request.nickname.trim().length > 32) return ack({ error: "Geçersiz sunucu profili. Avatar küçük bir PNG olmalı." });
+        let avatar;
+        try { avatar = await cleanAvatar(request.avatar); }
+        catch { return ack({ error: "Geçersiz sunucu profili. Avatar küçük bir PNG olmalı." }); }
+        await db.prepare(`INSERT INTO server_profiles(server,name,nickname,avatar) VALUES(?,?,?,?) ON CONFLICT(server,name) DO UPDATE SET nickname=excluded.nickname,avatar=excluded.avatar`).run(server, name, request.nickname.trim(), avatar);
       } else {
         if (typeof request.enabled !== "boolean") return ack({ error: "Geçersiz ses durumu." });
         const column = request.action === "mute" ? "muted" : "deafened";

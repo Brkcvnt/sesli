@@ -51,7 +51,7 @@ test("profil fotoğrafı oranı ve açılır emoji tepkileri", async ({ page }, 
     await image.decode(); const canvas = document.createElement("canvas"); canvas.width = canvas.height = 128;
     const context = canvas.getContext("2d"); context.drawImage(image, 0, 0); return [...context.getImageData(5, 64, 1, 1).data];
   });
-  expect(pixel).toEqual([0, 0, 255, 255]);
+  expect(pixel[0]).toBeLessThan(8); expect(pixel[1]).toBeLessThan(8); expect(pixel[2]).toBeGreaterThan(247); expect(pixel[3]).toBe(255);
   await page.screenshot({ path: testInfo.outputPath("profile-card.png"), animations: "disabled" });
   await page.locator("#person-card").getByRole("button", { name: "Profili düzenle", exact: true }).click();
   await expect(page.locator("#profile-dialog")).toBeVisible(); await page.locator("#close-profile").click();

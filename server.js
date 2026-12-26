@@ -116,6 +116,8 @@ export async function createApp(
       name TEXT REFERENCES accounts(name) ON DELETE CASCADE,
       emoji TEXT NOT NULL, PRIMARY KEY(message,name,emoji));`);
 
+  if (!(await db.columns("messages")).includes("reply_to")) await db.exec("ALTER TABLE messages ADD COLUMN reply_to TEXT DEFAULT NULL REFERENCES messages(id) ON DELETE SET NULL");
+
   const users = new Map();
   await db.exec(`CREATE TABLE IF NOT EXISTS server_roles(
     server TEXT NOT NULL, name TEXT NOT NULL, role TEXT NOT NULL CHECK(role='moderator'),

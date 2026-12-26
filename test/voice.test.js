@@ -26,3 +26,15 @@ test("SDP çift bütçesi gönderenleri ayırır; yetki önce ve bellek sınır�
   for (let i = 0; i < 65; i++) { socket("peer" + i); await a("peer" + i); }
   const before = relayed.length; await a("b"); assert.equal(relayed.length, before + 1);
 });
+
+test('izleyici durumu aynı ses odası yetkisi olmadan iletilmez',async()=>{
+  let connected;const relayed=[],users=new Map([
+    ['a',{id:'a',voice:true,server:'one',voiceRoom:'room'}],['b',{id:'b',voice:true,server:'one',voiceRoom:'room'}]
+  ]);
+  const io={on:(_,handler)=>connected=handler,to:id=>({emit:(event,data)=>relayed.push({id,event,data})})};
+  voice({io,users,rooms:[]});const handlers={};connected({id:'a',connected:true,on:(event,handler)=>handlers[event]=handler});
+  handlers.watching({to:'b',enabled:false});await flush();assert.deepEqual(relayed,[{id:'b',event:'watching',data:{from:'a',enabled:false}}]);
+  users.get('b').voiceRoom='other';handlers.watching({to:'b',enabled:true});await flush();
+  users.get('b').voiceRoom='room';users.get('a').serverDeafened=true;handlers.watching({to:'b',enabled:true});await flush();
+  handlers.watching({to:'b',enabled:'yes'});await flush();assert.equal(relayed.length,1);
+});

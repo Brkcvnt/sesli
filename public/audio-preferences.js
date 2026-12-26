@@ -7,6 +7,9 @@ export function audioPreferences(username) {
     inputId: typeof stored?.inputId === "string" ? stored.inputId : "",
     outputId: typeof stored?.outputId === "string" ? stored.outputId : "",
     inputVolume: level(stored?.inputVolume), outputVolume: level(stored?.outputVolume),
+    pushToTalk: stored?.pushToTalk === true,
+    pushKey: typeof stored?.pushKey === "string" && /^(?:Key[A-Z]|Digit[0-9]|Space|F[1-9]|F1[0-2])$/.test(stored.pushKey) ? stored.pushKey : "Space",
+    notifications: stored?.notifications === true,
     people: Object.create(null),
   };
   for (const [name, person] of Object.entries(stored?.people || {}))

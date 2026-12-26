@@ -478,3 +478,10 @@ dialog::backdrop { background: #05070bbd; backdrop-filter: blur(3px); }
 
 @media (min-width: 761px) and (max-width: 950px) { .shell .rail { padding-inline: 3px; } }
 @media (max-width: 760px) { .shell[data-mobile-pane="servers"] { grid-template-rows: 64px minmax(0, 1fr) auto; } }
+
+/* Conversation tools keep quoted content plain text and bounded. */
+.chat-search{display:flex;align-items:center;gap:12px;padding:8px 20px;color:var(--muted);font-size:12px}.chat-search input{min-width:0;flex:1;max-width:360px}
+#reply-banner{display:flex;align-items:center;gap:12px;padding:10px 20px;background:#24252d}#reply-banner[hidden]{display:none}#reply-banner span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.message-quote{margin:8px 0;padding:8px 12px;border-left:3px solid var(--accent);background:#ffffff05;max-height:80px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
+.message.is-mention{background:#c1388214;border-left:2px solid var(--accent)}.unread-badge{font-size:11px;border-radius:12px;padding:2px 6px;background:#343640}.mention-badge{background:var(--accent);color:#fff}.has-unread strong{color:#fff}
+#name-form pre{white-space:pre-wrap;user-select:all;line-height:1.8;padding:12px;background:#111318;border-radius:8px}

@@ -96,9 +96,9 @@ export function userMenu({ socket, username, state, social, preferences, applyAu
               const file = $("server-profile-avatar").files[0];
               if (file) {
                 if (file.size > 2 * 1024 * 1024) throw Error("Avatar 2 MB’tan küçük olmalı.");
-                const image = await createImageBitmap(file), canvas = document.createElement("canvas"); canvas.width = canvas.height = 96;
+                const image = await createImageBitmap(file), canvas = document.createElement("canvas"); canvas.width = canvas.height = 128;
                 const size = Math.min(image.width, image.height);
-                canvas.getContext("2d").drawImage(image, (image.width - size) / 2, (image.height - size) / 2, size, size, 0, 0, 96, 96); image.close(); avatar = canvas.toDataURL("image/png");
+                canvas.getContext("2d").drawImage(image, (image.width - size) / 2, (image.height - size) / 2, size, size, 0, 0, 128, 128); image.close(); avatar = canvas.toDataURL("image/webp", 0.82);
               }
               if (state().server !== server) throw Error("Sunucu değişti. Menüyü yeniden aç.");
               await moderate({ action: "profile", nickname: $("server-profile-name").value, avatar: $("server-profile-clear").checked ? "" : avatar });

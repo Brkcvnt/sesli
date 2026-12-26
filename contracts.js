@@ -1,7 +1,7 @@
 // @ts-check
 /** @typedef {{id:string,name:string,kind:string,server:string,category?:string,private?:number}} Room */
 /** @typedef {{id:string,name:string,server:string,room:string|null,voice:boolean,voiceRoom?:string|null,muted:boolean,sharing?:boolean,serverMuted?:boolean,serverDeafened?:boolean}} User */
-/** @typedef {{id:string,name:string,author:string,room:string,body:string,time:number,attachment?:string|null,reactions?:{emoji:string,count:number}[]}} Message */
+/** @typedef {{id:string,name:string,author:string,room:string,body:string,time:number,reply_to?:string|null,reply_name?:string|null,reply_body?:string|null,attachment?:string|null,reactions?:{emoji:string,count:number}[]}} Message */
 /** @typedef {{url:string,sha256:string,size:number,signature?:string}} UpdateAsset */
 /** @typedef {{version:string,assets:Record<string,UpdateAsset>}} UpdateRelease */
 /** @typedef {{description:{type:'offer'|'answer',sdp:string},candidate?:never}|{candidate:{candidate:string,sdpMid?:string|null,sdpMLineIndex?:number|null,usernameFragment?:string|null},description?:never}} SignalData */

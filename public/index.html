@@ -56,6 +56,7 @@
       </section>
       <section class="chat" id="chat-view" hidden>
         <div class="chat-heading"><strong>SOHBET</strong><span>Bir merhaba ile başlar.</span></div>
+        <label class="chat-search">Mesajlarda ara <input id="message-search" type="search" placeholder="Bu kanalda ara" aria-label="Kanal mesajlarında ara"></label><div id="reply-banner" hidden></div>
         <div id="messages" role="log" aria-label="Mesajlar" aria-live="polite"></div>
         <form id="message-form">
           <label class="compose-icon" title="Dosya gönder">＋<input type="file" id="attachment-input" aria-label="Dosya gönder" hidden></label>
@@ -94,7 +95,7 @@
         <details class="audio-settings">
           <summary>Ses ve yayın ayarları</summary>
           <label>Yayın kalitesi <select id="quality" aria-label="Yayın kalitesi"><option value="720">720p</option><option value="1080">1080p</option></select></label>
-          <label>Yayın FPS <select id="fps" aria-label="Yayın FPS"><option value="30">30 FPS</option><option value="60" selected>60 FPS</option></select></label>
+          <label>Yayın FPS <select id="fps" aria-label="Yayın FPS"><option value="30" selected>30 FPS</option><option value="60">60 FPS</option></select></label>
           <hr><label><input type="checkbox" checked id="noise"> Gürültü engelleme</label>
           <p id="noise-status" role="status">Ses bağlantısında etkinleşir.</p>
         </details>
@@ -128,7 +129,7 @@
     <header class="dialog-heading"><h2 id="settings-title">Ayarlar</h2><button id="close-audio-settings" data-dialog-close aria-label="Ayarları kapat">Kapat</button></header>
     <nav class="settings-tabs" role="tablist" aria-label="Ayar bölümleri"><button id="sound-tab" role="tab" aria-selected="true" aria-controls="sound-settings">Ses</button><button id="account-tab" role="tab" aria-selected="false" aria-controls="account-settings" tabindex="-1">Hesap</button><button id="application-tab" role="tab" aria-selected="false" aria-controls="about-settings" tabindex="-1">Uygulama</button></nav>
     <section id="sound-settings" role="tabpanel" aria-labelledby="sound-tab">
-      <h3>Ses ayarları</h3><p class="muted-text">Seçimlerin bu cihazda hesabına özel saklanır.</p>
+      <h3>Ses ayarları</h3><label><input id="push-to-talk" type="checkbox"> Bas-Konuş</label><button id="push-key" type="button">Tuş: Space</button><p class="muted-text">Uygulama odaktayken çalışır; yazarken mikrofon açılmaz. Ctrl+M mikrofonu kapatmaya devam eder.</p><p class="muted-text">Seçimlerin bu cihazda hesabına özel saklanır.</p>
       <label for="audio-input">Giriş cihazı · Mikrofon</label><select id="audio-input"></select>
       <label for="input-volume">Mikrofon seviyesi <output id="input-volume-value">100%</output></label><input id="input-volume" type="range" min="0" max="200" value="100">
       <div class="microphone-test"><button id="test-microphone">Mikrofonu test et</button><meter id="microphone-meter" min="0" max="1" value="0" aria-label="Mikrofon seviyesi"></meter></div>
@@ -138,7 +139,7 @@
       <p id="audio-feedback" role="status"></p>
     </section>
     <section id="account-settings" role="tabpanel" aria-labelledby="account-tab" hidden></section>
-    <section id="about-settings" role="tabpanel" aria-labelledby="application-tab" hidden><img class="about-logo" src="/icon-512.png" alt="Sesli logosu" width="88" height="88"><h3>Sesli</h3><p>Arkadaşlarınla bir araya gel.</p><p><strong>Geliştiren:</strong> Brkcvnt<br><strong>Tasarım:</strong> Xantheos</p><a href="/indir.html">Uygulamaları indir</a> · <a href="https://github.com/Brkcvnt/sesli" target="_blank" rel="noopener">Kaynak kodu</a><p><a href="/licenses/WEBRTC-NOTICES.txt" target="_blank" rel="noopener">Android WebRTC lisansları</a> · <a href="/gizlilik.html" target="_blank" rel="noopener">Verilerin hakkında</a></p></section>
+    <section id="about-settings" role="tabpanel" aria-labelledby="application-tab" hidden><img class="about-logo" src="/icon-512.png" alt="Sesli logosu" width="88" height="88"><h3>Sesli</h3><p>Arkadaşlarınla bir araya gel.</p><label><input id="mention-notifications" type="checkbox"> Bahsetmeler için tarayıcı bildirimi</label><p><strong>Geliştiren:</strong> Brkcvnt<br><strong>Tasarım:</strong> Xantheos</p><a href="/indir.html">Uygulamaları indir</a> · <a href="https://github.com/Brkcvnt/sesli" target="_blank" rel="noopener">Kaynak kodu</a><p><a href="/licenses/WEBRTC-NOTICES.txt" target="_blank" rel="noopener">Android WebRTC lisansları</a> · <a href="/gizlilik.html" target="_blank" rel="noopener">Verilerin hakkında</a></p></section>
   </dialog>
   <dialog id="person-card" aria-label="Kullanıcı profili"><div id="person-card-content"></div><button data-dialog-close data-close-dialog>Kapat</button></dialog>
   <dialog id="server-profile-dialog" aria-labelledby="server-profile-title"><form id="server-profile-form">
@@ -178,7 +179,7 @@
   </form></dialog>
   <dialog id="dm-dialog">
     <h2 id="dm-title">Özel mesaj</h2><button id="dm-close" type="button" data-dialog-close>Kapat</button>
-    <div id="dm-messages" role="log" aria-label="Özel mesajlar"></div>
+    <input id="dm-search" type="search" placeholder="Bu konuşmada ara" aria-label="Özel mesajlarda ara"><div id="dm-messages" role="log" aria-label="Özel mesajlar"></div>
     <form id="dm-form"><input id="dm-input" required maxlength="2000" aria-label="Özel mesaj" autocomplete="off"><button class="primary">Gönder</button></form>
     <p id="dm-error" role="status"></p>
   </dialog>

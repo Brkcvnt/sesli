@@ -44,7 +44,7 @@ export function profileEditor(socket, name, notify) {
         const canvas = document.createElement("canvas"); canvas.width = canvas.height = 128;
         const size = Math.min(bitmap.width, bitmap.height);
         canvas.getContext("2d").drawImage(bitmap, (bitmap.width-size)/2, (bitmap.height-size)/2, size, size, 0, 0, 128, 128);
-        if (current === revision) avatar = canvas.toDataURL("image/png");
+        if (current === revision) avatar = canvas.toDataURL("image/webp", 0.82);
       } finally { bitmap.close(); }
       if (current === revision) $("profile-error").textContent = "";
     } catch (error) {

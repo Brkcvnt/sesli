@@ -60,6 +60,12 @@ export function voice(context) {
         });
       }
     });
+    on(socket, "watching", (payload) => {
+      if (typeof payload?.to !== "string" || payload.to.length > 64 || typeof payload.enabled !== "boolean") return;
+      const a = users.get(socket.id), b = users.get(payload.to);
+      if (!(a?.voice && b?.voice && !a.serverDeafened && !b.serverDeafened && a.server === b.server && a.voiceRoom === b.voiceRoom)) return;
+      io.to(b.id).emit("watching", { from: a.id, enabled: payload.enabled });
+    });
     on(socket, "signal", (payload) => {
       if (!payload || typeof payload.to !== "string" || payload.to.length > 64 || !validSignal(payload.data)) return;
       const a = users.get(socket.id),

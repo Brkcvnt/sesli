@@ -1,4 +1,18 @@
-# Sesli 0.5.4
+# Sesli 0.5.5
+
+- Ses ayarlarına atanabilir Bas-Konuş eklendi. Ctrl+M ve manuel mikrofon kapatma önceliği korunur; Bas-Konuş yalnızca uygulama odaktayken çalışır.
+- Mevcut hesaba özel %0–%200 GainNode kişi ses ayarları korundu. Varsayılan ekran yayını 720p/30 FPS ve kişi başına 1,8 Mbps sınırıyla başlar; 1080p/60 FPS isteğe bağlıdır.
+- Yeni istemciler izlemeyi bıraktığında video gönderimi duraklatılır; yeniden izlemeye başlayınca sürer. Eski istemciler izleyici durumu bildirmediğinden onlara gönderim korunur.
+- Mesajlara güvenli alıntılı yanıt, kanal okunmamış/bahsetme rozetleri, kullanıcı izinli tarayıcı bildirimleri ve kanal/DM içinde mevcut mesajlarda arama eklendi.
+- Yeniden bağlanınca aktif kanal ve açık özel konuşma kaçan mesajlarla eşitlenir; yinelenen mesajlar ve eski konuşma yanıtı yarışları önlenir.
+- 2FA etkinleştirmede bir kez gösterilen sekiz tek kullanımlık yedek kurtarma kodu eklendi. Kodlar ayrı tuzlu SHA-256 özetleriyle saklanır, atomik tüketilir ve mevcut hesap deneme bütçesini kullanır. Önceden 2FA açık olan hesaplar kod almak için 2FA’yı kapatıp yeniden açabilir.
+- Avatarlar istemcide 128×128 WebP olarak hazırlanır (desteklenmezse PNG); sunucuda sharp ile doğrulanıp yeniden kodlanır, meta verileri temizlenir. Görsel/kota/işleme sınırları korunur.
+- WebRTC, Bas-Konuş, video bütçesi, mesaj görünümü, DM ve bildirim akışları sıfır bundler yapısında küçük ES modüllerine ayrıldı.
+- Parola alt sınırı 6, Ed25519 güncelleme imzaları, hesap kilit bütçesi, yükleme kotaları, signal doğrulaması ve gizli veri yazmayan logger korundu. Ücretli servis veya yeni çalışma zamanı bağımlılığı eklenmedi.
+
+Doğrulama: ayrı ve geçici PostgreSQL 17.12 ortamında 44 birim/entegrasyon testi geçti; atlanan test yok. 30 Playwright testi ve JSDoc tip kontrolü geçti. Yerel PostgreSQL testini tekrarlamak için `scripts/test-postgres.ps1 -All` kullanılabilir. Gerçek FPS cihaz/ağa bağlıdır; bu sürüm için fiziksel telefon, Bluetooth ve gerçek donanım ölçümleri yeniden yapılmadı. Windows paketleri Authenticode imzalı değildir; güncelleme paketleri Ed25519, APK kalıcı Android anahtarı, Flatpak deposu mevcut GPG anahtarıyla korunur.
+
+## 0.5.4
 
 - Profil düzenleyicisi canlı avatar önizlemesi, durum gösterimi, dosya doğrulaması ve mobil uyumla yenilendi.
 - Sol sunucu şeridindeki düğmeler ve SVG ikonlar hizalandı; dar ekran kesilmeleri giderildi.
