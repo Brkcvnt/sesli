@@ -18,8 +18,16 @@ function Save-IconPng($relative, [int]$size, [double]$scale = 1) {
     } finally { $graphics.Dispose(); $bitmap.Dispose() }
 }
 try {
+    foreach ($point in @(@(0,0),@(($source.Width-1),0),@(0,($source.Height-1)),@(($source.Width-1),($source.Height-1)))) {
+        if ($source.GetPixel($point[0],$point[1]).A -ne 0) { throw 'Kaynak logonun dört köşesi şeffaf olmalı.' }
+    }
     Save-IconPng 'public/icon-512.png' 512
-    Copy-Item (Join-Path $root 'public/icon-512.png') (Join-Path $root 'clients/linux/app/icon.png')
+    foreach ($target in 'clients/linux/app/icon.png','site/icon-512.png') {
+        Copy-Item (Join-Path $root 'public/icon-512.png') (Join-Path $root $target)
+    }
+    Save-IconPng 'docs/images/sesli-logo.png' 112
+    Copy-Item (Join-Path $root 'docs/images/sesli-logo.png') (Join-Path $root 'docs/images/logo.png')
+    Copy-Item (Join-Path $root 'public/logo.png') (Join-Path $root 'docs/images/sesli-logo-transparent.png')
     Save-IconPng 'clients/android/res/drawable-nodpi/logo.png' 432 0.72
     foreach ($density in @{mdpi=48; hdpi=72; xhdpi=96; xxhdpi=144; xxxhdpi=192}.GetEnumerator()) {
         Save-IconPng "clients/android/res/mipmap-$($density.Key)/ic_launcher.png" $density.Value
@@ -43,6 +51,7 @@ try {
         }
         foreach ($data in $images) { $writer.Write([byte[]]$data) }
     } finally { $writer.Dispose() }
+    Copy-Item (Join-Path $root 'public/favicon.ico') (Join-Path $root 'site/favicon.ico')
 } finally {
     $source.Dispose()
     Remove-Item -LiteralPath (Join-Path $root 'public/icon-temp.png') -ErrorAction SilentlyContinue

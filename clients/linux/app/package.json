@@ -1,7 +1,7 @@
 {
   "name": "sesli-desktop",
   "productName": "Sesli",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "main": "main.cjs",
   "desktopName": "io.github.brkcvnt.sesli.desktop",
   "license": "MIT"

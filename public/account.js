@@ -23,7 +23,7 @@ export async function authenticate() {
   el("rename").title = "Hesap ve güvenlik";
   form.innerHTML = `
  ${info.name ? '<h3 id="account-title">Hesap ayarları</h3><p>Parola, güvenlik ve oturumlarını buradan yönet.</p><h4>Parola değiştir</h4>' : `
- <div class="auth-brand"><img src="/icon-512.png" alt="" width="44" height="44"><strong>Sesli</strong></div>
+ <div class="auth-brand"><img src="/icon-512.png?v=transparent-1" alt="" width="44" height="44"><strong>Sesli</strong></div>
  <h2 id="account-title">Sohbet burada başlar.</h2>
  <p class="auth-intro">Arkadaşlarınla buluş, sesli konuş ve ekranını paylaş.</p>
  <div class="auth-tabs" role="tablist" aria-label="Hesap işlemi">

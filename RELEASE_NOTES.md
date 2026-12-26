@@ -1,4 +1,14 @@
-# Sesli 0.5.5
+# Sesli 0.5.6
+
+- Logonun yuvarlak şekli dışında kalan siyah dolgu kaldırıldı; mevcut şeffaf logo bütün platformların ortak kaynağı yapıldı.
+- Windows uygulama/kurucu ICO dosyası 16, 24, 32, 48, 64, 128 ve 256 piksel boyutlarında şeffaf köşelerle yenilendi.
+- Web, GitHub sitesi, Linux/Flatpak, Android yoğunlukları/adaptif ikon ve doküman kopyaları aynı kaynaktan yeniden üretildi.
+- Tarayıcının eski ikonları kullanmasını önlemek için logo ve favicon adresleri yenilendi.
+- İkon üretimi şeffaf olmayan kaynak köşelerini reddeder; PNG/ICO köşelerini ve platform kopyalarını doğrulayan regresyon testi eklendi.
+
+Kurulu uygulamalar yeni paket kurulduktan sonra yeni ikonu kullanır. Windows sabitlenmiş kısayol simgesini önbellekten gösterirse uygulamayı kapatıp yeniden açmak veya kısayolu yeniden sabitlemek gerekebilir. Önceki özellikler ve güvenlik kontrolleri korunur.
+
+## 0.5.5
 
 - Ses ayarlarına atanabilir Bas-Konuş eklendi. Ctrl+M ve manuel mikrofon kapatma önceliği korunur; Bas-Konuş yalnızca uygulama odaktayken çalışır.
 - Mevcut hesaba özel %0–%200 GainNode kişi ses ayarları korundu. Varsayılan ekran yayını 720p/30 FPS ve kişi başına 1,8 Mbps sınırıyla başlar; 1080p/60 FPS isteğe bağlıdır.
