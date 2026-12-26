@@ -210,7 +210,7 @@ export async function accounts(app, io, file) {
       if (account) {
         const now = Date.now();
         const attempt = await db.prepare(`UPDATE accounts SET auth_failures=auth_failures+1,
-          auth_until=CASE WHEN auth_failures<4 THEN 0 ELSE ? + CASE WHEN auth_failures<9 THEN 30000 WHEN auth_failures<14 THEN 60000 WHEN auth_failures<19 THEN 120000 WHEN auth_failures<24 THEN 300000 ELSE 900000 END END
+          auth_until=CASE WHEN auth_failures<4 THEN 0 ELSE CAST(? AS BIGINT) + CASE WHEN auth_failures<9 THEN 30000 WHEN auth_failures<14 THEN 60000 WHEN auth_failures<19 THEN 120000 WHEN auth_failures<24 THEN 300000 ELSE 900000 END END
           WHERE name=? AND auth_until<=?`).run(now, account.name, now);
         if (!attempt.changes) {
           res.set("Retry-After", String(Math.max(1, Math.ceil((account.auth_until-now)/1000))));
