@@ -3,7 +3,7 @@ sharp.concurrency(1);
 sharp.cache({ memory: 16, files: 0, items: 16 });
 let decoding = 0;
 export async function cleanImage(bytes, mime) {
-  if (decoding >= 2) throw Error("Görsel işleme meşgul.");
+  if (decoding >= 2) throw Object.assign(Error("Görsel işleme meşgul."), { status: 503 });
   decoding++;
   try {
     const image = sharp(bytes, { limitInputPixels: 16000000, failOn: "warning" }).rotate().resize({ width: 2048, height: 2048, fit: "inside", withoutEnlargement: true });

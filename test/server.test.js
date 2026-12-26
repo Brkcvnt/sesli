@@ -102,14 +102,20 @@ test(
     );
     assert.equal((await b.emitWithAck("join", "lounge")).length, 1);
     assert.equal(leaked, false);
-    await a.emitWithAck("voice", "salon");
+    await a.emitWithAck("voice", "game");
     await b.emitWithAck("voice", "salon");
+    a.emit("signal", { to: b.id, data: { description: { type: "offer", sdp: "v=0\r\n" } } });
+    await a.emitWithAck("voice", "salon");
     const signal = once(b, "signal");
     a.emit("signal", {
       to: b.id,
       data: { description: { type: "offer", sdp: "v=0\r\n" } },
     });
     assert.equal((await signal).from, a.id);
+    await c.emitWithAck("voice", "salon");
+    const otherSignal = once(b, "signal");
+    c.emit("signal", { to: b.id, data: { description: { type: "offer", sdp: "v=0\r\n" } } });
+    assert.equal((await otherSignal).from, c.id);
     const next = once(a, "state");
     await b.emitWithAck("join", "gaming");
     const state = await next;

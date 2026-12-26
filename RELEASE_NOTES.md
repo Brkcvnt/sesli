@@ -1,4 +1,11 @@
-# Sesli 0.5.2
+# Sesli 0.5.3
+
+- SDP hız sınırı oda ve yetki doğrulamasından sonra uygulanır; bağlantıya özel bütçe korunur.
+- Dolu günlük dosya kotası görsel çözümlemeden önce reddedilir; görsel işlem yoğunluğu 503 ve Retry-After döndürür.
+- Windows güncelleyicisi Ed25519 imzasının Base64 biçimini de doğrular.
+- Parola alt sınırı değiştirilmedi.
+
+## 0.5.2 güvenlik iyileştirmeleri
 
 - Parola alt sınırı korunarak hesap bazlı kalıcı giriş/2FA bekleme bütçesi ve atomik 2FA etkinleştirme eklendi.
 - Sinyallerde katı alan/boyut doğrulaması, düşük hız bütçesi ve sunucunun yetkili susturma durumunun aktarılması eklendi. Mesh yapısındaki medya denetimi sınırları docs/GUVENLIK.md dosyasında açıklanır.

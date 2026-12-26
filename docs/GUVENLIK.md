@@ -1,5 +1,7 @@
 # Güvenlik sınırları ve güncelleme imzaları
 
+Giriş denemesi, pahalı parola doğrulamasından önce atomik olarak ayrılır; başarılı doğrulama sayacı sıfırlar. Eşzamanlı geçerli girişler kısa bir beklemeye takılabilir. Dağıtık denemelerin bütçeyi aşmasını önlemek için bu ödünleşim korunur. Dolu günlük yükleme kotası görsel çözümlemeden önce kontrol edilir; işlem içindeki atomik kota kontrolü de devam eder. Görsel işleme eşzamanlılık sınırı geçici `503` yanıtı verir.
+
 - Parola alt sınırı değiştirilmedi. IP sınırına ek olarak hesaba bağlı başarısız giriş/2FA denemeleri kalıcı veritabanında sayılır. Beş denemeden sonra 30 saniyeden başlayan, yinelendikçe 15 dakikaya çıkan bekleme uygulanır. Başarılı doğrulama sayacı sıfırlar. `me` ve `logout` bu IP havuzunu tüketmez. Hesap bazlı sınır, saldırganın hedef kullanıcıya geçici bekleme yaşatabilmesi pahasına dağıtık denemeyi kısıtlar.
 - Kullanıcı adının kayıt için uygun olup olmadığı tamamen gizlenemez: yeni hesaplar otomatik açılır ve oturum başlatılır. Kayıt hatası genel tutulur; bunun hesap keşfini bütünüyle ortadan kaldırdığı iddia edilmez.
 - WebRTC sinyalleri yalnızca `description` veya `candidate` içerir; SDP 32 KiB, ICE adayı 2 KiB ile sınırlıdır. Sinyal bütçesi saniyede ortalama 40, bağlantı başlangıcında en çok 80 pakettir. Aynı ses odası, sunucu üyeliği ve sunucuda sağırlaştırma kontrolleri korunur.

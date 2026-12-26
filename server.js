@@ -254,6 +254,8 @@ export async function createApp(
         return res.status(400).json({ error: "Geçersiz dosya adı." });
       }
       let bytes = req.body;
+      if (await db.prepare("SELECT 1 FROM accounts WHERE name=? AND upload_day=? AND upload_bytes>=?").get(name, Math.floor(Date.now()/86400000), 10 * 1024 * 1024))
+        return res.status(429).json({ error: "Günlük dosya yükleme kotan doldu." });
       const mime =
         bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a"
           ? "image/png"
@@ -263,7 +265,10 @@ export async function createApp(
       if (mime !== "application/octet-stream") {
         try {
           bytes = await cleanImage(bytes, mime);
-        } catch { return res.status(400).json({ error: "Görsel okunamadı veya güvenli boyutu aşıyor." }); }
+        } catch (error) {
+          if (error.status === 503) return res.set("Retry-After", "1").status(503).json({ error: "Görsel işleme meşgul. Biraz sonra tekrar dene." });
+          return res.status(400).json({ error: "Görsel okunamadı veya güvenli boyutu aşıyor." });
+        }
       }
       const message = {
         id: randomUUID(),
@@ -869,14 +874,14 @@ export async function createApp(
       if (!payload || typeof payload.to !== "string" || payload.to.length > 64 || !validSignal(payload.data)) return;
       const a = users.get(socket.id),
         b = users.get(payload.to);
+      if (!(a?.voice && b?.voice && !a.serverDeafened && !b.serverDeafened && a.server === b.server && a.voiceRoom === b.voiceRoom)) return;
       if (payload.data.description) {
         const now = Date.now();
         if (now - (descriptions.get(payload.to) || 0) < 500) return;
         if (descriptions.size >= 64) descriptions.delete(descriptions.keys().next().value);
         descriptions.set(payload.to, now);
       }
-      if (a?.voice && b?.voice && !a.serverDeafened && !b.serverDeafened && a.server === b.server && a.voiceRoom === b.voiceRoom)
-        io.to(b.id).emit("signal", { from: a.id, data: payload.data, serverMuted: !!a.serverMuted });
+      io.to(b.id).emit("signal", { from: a.id, data: payload.data, serverMuted: !!a.serverMuted });
     });
     on(socket, "disconnect", () => {
       const id = users.get(socket.id)?.server;

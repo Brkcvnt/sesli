@@ -39,6 +39,7 @@ static class Updates {
         }
     }
     internal static void VerifySignature(Package package, string file, string encoded) {
+            if (!Regex.IsMatch(encoded ?? "", @"\A[A-Za-z0-9+/]{86}==\z")) throw new Exception("Geçersiz güncelleme imza biçimi.");
             var signature = Convert.FromBase64String(encoded);
             var signer = new Org.BouncyCastle.Crypto.Signers.Ed25519Signer();
             signer.Init(false, new Org.BouncyCastle.Crypto.Parameters.Ed25519PublicKeyParameters(Convert.FromBase64String("q/x5UF82y8pReC4qk/jgdjmtPFYJDAbDDtYMz5Wond0="), 0));
@@ -94,6 +95,9 @@ static class Updates {
             Verify(file, package).GetAwaiter().GetResult();
             package.Version = new Version(0,4,1);
             VerifySignature(package, "Sesli-Kurulum.exe", "zYFkPg/p7AtUdoN6L/ibJ1ZuWSENW+FDl4Obs457i16Bi5plVo/Z6WKUPzokuut3xFifMpL7S/zp2An+Jt39BA==");
+            bool badFormat = false;
+            try { VerifySignature(package, "Sesli-Kurulum.exe", "zYFkPg/p7AtUdoN6L/ibJ1ZuWSENW+FDl4Obs457i16Bi5plVo/Z6WKUPzokuut3xFifMpL7S/zp2An+Jt39BA==\n"); } catch { badFormat = true; }
+            if (!badFormat) throw new Exception("Hatalı imza biçimi reddedilmedi.");
             package.Hash = hash;
             bool badSignature = false;
             try { VerifySignature(package, "Sesli-Kurulum.exe", "zYFkPg/p7AtUdoN6L/ibJ1ZuWSENW+FDl4Obs457i16Bi5plVo/Z6WKUPzokuut3xFifMpL7S/zp2An+Jt39BA=="); } catch { badSignature = true; }

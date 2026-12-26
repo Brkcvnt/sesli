@@ -154,6 +154,13 @@ test(
     );
     const db = await openPostgres(database);
     try {
+      await db.prepare("UPDATE accounts SET upload_day=?,upload_bytes=? WHERE name=?").run(Math.floor(Date.now()/86400000), 10*1024*1024, name);
+      const quota = await fetch(url + "/api/attachment/" + room, {
+        method: "POST", headers: { Origin: url, Cookie: cookie, "Content-Type": "application/octet-stream" }, body: Buffer.from("89504e470d0a1a0a", "hex"),
+      });
+      assert.equal(quota.status, 429);
+      assert.equal((await quota.json()).error, "Günlük dosya yükleme kotan doldu.");
+      await db.prepare("UPDATE accounts SET upload_bytes=0 WHERE name=?").run(name);
       assert.equal(
         (
           await db
