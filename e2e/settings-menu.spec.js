@@ -100,12 +100,12 @@ test("küçük ayarlar menüsü, hesap sekmesi ve parola değiştirme", async ({
   await page.locator("#open-audio-settings").click();
   await expect(page.locator("#sound-settings")).toBeVisible();
   await expect(page.locator("#account-password")).not.toBeVisible();
-  await page.getByRole("tab", { name: "Hesap", exact: true }).click();
+  await page.getByRole("tab", { name: "Güvenlik", exact: true }).click();
   await expect(page.locator("#account-settings")).toBeVisible();
   expect(await page.locator("#account-password").evaluate(input => input.nextElementSibling.htmlFor)).toBe("next-password");
   await page.locator("#account-password").fill("123456");
   await page.locator("#next-password").fill("654321");
-  await page.getByRole("tab", { name: "Hesap", exact: true }).press("ArrowRight");
+  await page.getByRole("tab", { name: "Güvenlik", exact: true }).press("ArrowRight");
   await expect(page.locator("#about-settings")).toBeVisible();
   await page.locator("#close-audio-settings").click();
   await expect(page.locator("#account-password")).toHaveValue("");
@@ -197,7 +197,7 @@ test("kullanıcı menüsü yetkileri, kişisel ses ayarları, cihaz testi ve öz
       await member.locator("#audio-output").selectOption("");
       await expect(member.locator("#audio-feedback")).toContainText("Ses çıkışı kaydedildi");
     }
-    await member.getByRole("tab", { name: "Uygulama", exact: true }).click();
+    await member.getByRole("tab", { name: "Güncellemeler", exact: true }).click();
     await expect(member.locator("#about-settings")).toContainText("Brkcvnt"); await expect(member.locator("#about-settings")).toContainText("Xantheos");
     await member.locator("#close-audio-settings").click();
     await member.locator("#online-users").getByRole("button", { name: names[0] + " kullanıcı işlemleri", exact: true }).click();

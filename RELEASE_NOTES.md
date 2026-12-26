@@ -1,4 +1,17 @@
-# Sesli 0.5.6
+# Sesli 0.5.7
+
+- Mevcut renk paleti ve tema değişkenleri korunarak masaüstü yerleşimi, kanal üst çubuğu ve katılımcı satırları düzenlendi.
+- Ekran paylaşımına geniş odak sahnesi, katılımcı şeridi ve mikrofon/kulaklık/ayrılma kontrolleri eklendi; sohbet ile sahne arasında geçiş yapılabilir.
+- Mobilde ses görüşmesi sırasında başparmak dostu alt kontrol çekmecesi ve açılır mesaj araması sunulur.
+- Kişi menüsü ekranı karartmadan satır yanında açılır; %0–%200 ses ayarı ve Mesaj/Sustur/Sağırlaştır/Diğer aksiyonları korunur.
+- Ayarlar Ses, Ekran Paylaşımı, Bildirimler/Profil, Güvenlik ve Güncellemeler sekmelerine ayrıldı. Sekmeler klavyeyle kullanılabilir.
+- Tek seferlik 2FA kurtarma kodları 2×4 ızgarada gösterilir; tümü tek düğmeyle kopyalanabilir.
+- Mesaj yükleme iskeleti, yeniden bağlanma şeridi, konuşma halkası ve azaltılmış hareket tercihine uyan mikro animasyonlar eklendi.
+- Parola alt sınırı, güvenlik kontrolleri, API/Socket.IO sözleşmeleri ve mevcut şeffaf logolar korundu. Yeni bağımlılık veya ücretli hizmet eklenmedi.
+
+Doğrulama: PostgreSQL dâhil 45 birim/entegrasyon testi ve 33 Playwright testi geçti; atlanan test yok. 320–1440 px genişliklerde taşma, yayın sahnesi, profil menüsü, kurtarma kodu kopyalama ve ses kontrol etkileşimleri kontrol edildi. Fiziksel cihaz, gerçek Bluetooth ve mağaza dağıtımı bu sürümde yeniden test edilmedi. Windows paketleri Authenticode imzalı değildir; güncellemeler Ed25519, APK kalıcı Android anahtarı ve Flatpak deposu mevcut GPG anahtarıyla doğrulanır.
+
+## 0.5.6
 
 - Logonun yuvarlak şekli dışında kalan siyah dolgu kaldırıldı; mevcut şeffaf logo bütün platformların ortak kaynağı yapıldı.
 - Windows uygulama/kurucu ICO dosyası 16, 24, 32, 48, 64, 128 ve 256 piksel boyutlarında şeffaf köşelerle yenilendi.

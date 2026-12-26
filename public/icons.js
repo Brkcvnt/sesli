@@ -1,4 +1,9 @@
 const paths = {
+  microphone: "M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8",
+  "mic-off": "M3 3l18 18M9 9v3a3 3 0 0 0 5 2M9 5a3 3 0 0 1 6 0v6M5 10v2a7 7 0 0 0 12 5M19 10v2M12 19v3M8 22h8",
+  headphones: "M3 14v-3a9 9 0 0 1 18 0v3M3 13h4v8H3ZM17 13h4v8h-4Z",
+  hangup: "M3 15v4h4l1-4a13 13 0 0 1 8 0l1 4h4v-4c-5-6-13-6-18 0Z",
+  screen: "M2 3h20v14H2ZM12 17v4M7 21h10",
   plus: "M12 5v14M5 12h14",
   download: "M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5",
   reaction: "M21 12a9 9 0 1 1-9-9M8 9h.01M15 9h.01M8 14s1 3 4 3 4-3 4-3M19 1v6M16 4h6",

@@ -5,13 +5,20 @@ export function userMenu({ socket, username, state, social, preferences, applyAu
   let pressedOutside = false;
   const outside = event => {
     const bounds = menu.getBoundingClientRect();
-    return event.target === menu && (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom);
+    return !menu.contains(event.target) && (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom);
   };
-  menu.addEventListener("pointerdown", event => { pressedOutside = outside(event); });
-  menu.addEventListener("click", event => {
-    if (pressedOutside && outside(event)) menu.close();
+  document.addEventListener("pointerdown", event => { pressedOutside = menu.open && outside(event); });
+  document.addEventListener("click", event => {
+    if (menu.open && pressedOutside && outside(event)) menu.close();
     pressedOutside = false;
   });
+  document.addEventListener("keydown", event => { if (menu.open && event.key === "Escape") { event.preventDefault(); menu.close(); } });
+  new ResizeObserver(() => {
+    if (!menu.open) return;
+    const bounds = menu.getBoundingClientRect();
+    menu.style.setProperty("top", Math.max(12, Math.min(bounds.top, innerHeight - bounds.height - 12)) + "px", "important");
+  }).observe(menu);
+  window.addEventListener("resize", () => { if (menu.open) menu.close(); });
   const action = async (event, request) => {
     const result = await socket.timeout(5000).emitWithAck(event, { server: state().server, ...request });
     if (result?.error) throw Error(result.error); return result;
@@ -31,6 +38,7 @@ export function userMenu({ socket, username, state, social, preferences, applyAu
   }
   function group() { const group = document.createElement("div"); group.className = "menu-group"; menu.append(group); return group; }
   return async (name, event) => {
+    const anchor = event?.currentTarget?.getBoundingClientRect();
     const current = ++version, server = state().server;
     try {
       const card = await action("userCard", { name, server });
@@ -38,7 +46,18 @@ export function userMenu({ socket, username, state, social, preferences, applyAu
       menu.replaceChildren();
       const heading = document.createElement("h2"); heading.id = "person-title"; heading.textContent = card.nickname || name;
       const feedback = document.createElement("p"); feedback.id = "person-feedback"; feedback.setAttribute("role", "status");
-      menu.append(heading, feedback);
+      const header = document.createElement("header"); header.className = "person-popover-header";
+      const preview = document.createElement("div"); preview.className = "person-popover-avatar";
+      preview.textContent = name.slice(0, 2).toLocaleUpperCase("tr");
+      if (card.serverAvatar || card.avatar) {
+        const image = document.createElement("img"); image.alt = name + " profil fotoğrafı"; image.src = card.serverAvatar || card.avatar;
+        image.onerror = () => image.remove(); preview.append(image);
+      }
+      const identityText = document.createElement("div"), presence = document.createElement("p"), badge = document.createElement("span");
+      presence.className = "profile-card-status"; presence.dataset.status = card.status;
+      presence.textContent = ({ online: "Çevrim içi", idle: "Boşta", dnd: "Rahatsız etmeyin" }[card.status]);
+      badge.className = "profile-role"; badge.textContent = ({ owner: "Sunucu sahibi", moderator: "Moderatör", member: "Üye" }[card.role]);
+      identityText.append(heading, presence, badge); header.append(preview, identityText); menu.append(header, feedback);
       const general = group(), self = name === username, relation = social();
       general.append(button("Profil", () => {
         const content = $("person-card-content"); content.replaceChildren();
@@ -84,6 +103,15 @@ export function userMenu({ socket, username, state, social, preferences, applyAu
         if (result) menu.close();
       }, { danger: !blocked, symbol: "block" }));
       identity.append(button("Kullanıcı ID’sini kopyala", async () => { await navigator.clipboard.writeText(card.id); toast("Kullanıcı ID’si kopyalandı."); menu.close(); }, { symbol: "copy" }));
+      const more = document.createElement("details"), moreTitle = document.createElement("summary");
+      more.className = "person-more"; moreTitle.textContent = "Diğer"; identity.before(more); more.append(moreTitle, identity);
+      if (!self) {
+        const quick = group(); quick.classList.add("person-quick-actions");
+        general.after(quick); quick.append(dm, ...menu.querySelectorAll(".menu-group:not(.person-quick-actions) > .menu-check"));
+        more.id = "person-more";
+        const expand = button("Diğer", () => { more.open = !more.open; expand.setAttribute("aria-expanded", String(more.open)); });
+        expand.setAttribute("aria-controls", more.id); expand.setAttribute("aria-expanded", "false"); quick.append(expand);
+      }
       if (card.canModerate) {
         const moderation = group();
         const moderate = request => action("moderate", { name, server, ...request });
@@ -124,11 +152,12 @@ export function userMenu({ socket, username, state, social, preferences, applyAu
       }
       menu.append(button("Kapat", () => menu.close(), { id: "person-close" })); $("person-close").setAttribute("data-dialog-close", "");
       menu.classList.add("user-context-menu");
-      menu.showModal();
-      if (innerWidth > 760 && event?.clientX) {
-        menu.style.left = Math.max(12, Math.min(event.clientX, innerWidth - menu.offsetWidth - 12)) + "px";
-        menu.style.top = Math.max(12, Math.min(event.clientY, innerHeight - menu.offsetHeight - 12)) + "px";
-      } else { menu.style.left = ""; menu.style.top = ""; }
+      menu.classList.toggle("has-quick-actions", !self);
+      if (!menu.open) menu.show();
+      const x = (innerWidth > 760 && event?.type !== "contextmenu" ? anchor?.right + 8 : event?.clientX) || anchor?.right || 12, y = anchor?.top || event?.clientY || 12;
+      menu.style.setProperty("left", Math.max(12, Math.min(x, innerWidth - menu.offsetWidth - 12)) + "px", "important");
+      menu.style.setProperty("top", Math.max(12, Math.min(y, innerHeight - menu.offsetHeight - 12)) + "px", "important");
+      menu.style.bottom = "auto";
       menu.querySelector("button:not(:disabled)")?.focus();
     } catch (error) { toast(error.message); }
   };

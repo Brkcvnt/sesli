@@ -19,9 +19,11 @@ import { messageView } from "./message-view.js";
 import { directMessages } from "./direct-messages.js";
 import { messageIndicators } from "./message-indicators.js";
 import { icon } from "./icons.js";
+import { workspaceLayout } from "./layout.js";
 import "./updates.js";
 const username = await authenticate();
 const $ = (id) => document.getElementById(id);
+const layout = workspaceLayout();
 const socket = io({ autoConnect: false, transports: ["websocket"] });
 document.addEventListener("click", event => event.target.closest("[data-close-dialog]")?.closest("dialog")?.close());
 let serverId = "community";
@@ -218,6 +220,7 @@ function renderFriends() {
     container.replaceChildren();
     for (const person of rows) {
       const row = node("div", "friend-row");
+      if (id === "friend-list") row.dataset.online = String(person.online);
       const label = node("div", "user-label");
       label.append(node("strong", "", person.name));
       if (id === "friend-list") label.append(node("small", "", person.online ? "Çevrim içi" : "Çevrim dışı"));
@@ -465,10 +468,19 @@ function joinRoom(id) {
   unread.mark();
   const request = { events: [] };
   pendingHistory = request;
+  $("messages").setAttribute("aria-busy", "true");
+  $("messages").replaceChildren(...Array.from({ length: 3 }, () => {
+    const row = node("div", "message-skeleton"); row.setAttribute("aria-hidden", "true");
+    row.append(node("span"), node("span")); return row;
+  }));
   socket.timeout(10000).emit("join", id, (error, messages) => {
     if (pendingHistory !== request) return;
     pendingHistory = null;
-    if (error || messages?.error) return toast("Kanal yüklenemedi; tekrar seçebilirsin.");
+    $("messages").setAttribute("aria-busy", "false");
+    if (error || messages?.error) {
+      $("messages").querySelectorAll(".message-skeleton").forEach(row => row.remove());
+      return toast("Kanal yüklenemedi; tekrar seçebilirsin.");
+    }
     if (messages === null) return joinRoom(state.rooms.find((r) => r.server === serverId && r.kind === "text" && !r.private)?.id || "lounge");
     if (id !== room) return;
     $("messages").replaceChildren();
@@ -699,6 +711,11 @@ function render() {
         avatar(u.name),
         personName(u.name, u.name + (u.muted ? " · sessiz" : "")),
       );
+      const indicators = node("span", "voice-indicators");
+      for (const [symbol, label] of [[u.muted || u.serverMuted ? "mic-off" : "microphone", u.muted || u.serverMuted ? "Mikrofon kapalı" : "Mikrofon açık"], ...(u.deafened || u.serverDeafened ? [["headphones", "Sağırlaştırıldı"]] : []), ...(u.sharing ? [["screen", "Ekran paylaşıyor"]] : [])]) {
+        const indicator = icon(symbol); indicator.setAttribute("aria-label", label); indicator.setAttribute("role", "img"); indicator.removeAttribute("aria-hidden"); indicators.append(indicator);
+      }
+      p.append(indicators);
       $("voice-people").append(p);
     }
   });
@@ -755,6 +772,8 @@ $("message-form").onsubmit = (e) => {
   });
 };
 function voiceControls(on) {
+  $("mute").setAttribute("aria-pressed", String(muted));
+  $("deafen").setAttribute("aria-pressed", String(deafened));
   $("join-voice").hidden = on;
   ["share", "mute", "deafen", "leave-voice"].forEach(
     (id) => ($(id).hidden = !on),
@@ -864,11 +883,13 @@ $("mute").onclick = () => {
   applyAudio();
   // applyAudio announces the effective manual / push-to-talk state.
   $("mute").textContent = muted ? "Mikrofonu aç" : "Mikrofonu kapat";
+  $("mute").setAttribute("aria-pressed", String(muted));
 };
 $("deafen").onclick = () => {
   deafened = !deafened;
   applyAudio();
   $("deafen").textContent = deafened ? "Sesi aç" : "Sesi kapat";
+  $("deafen").setAttribute("aria-pressed", String(deafened));
 };
 document.addEventListener("click", () =>
   peers.forEach((p) => {
@@ -890,6 +911,7 @@ window.addEventListener("beforeunload", () => stopVoice(false));
 
 let display, displayAudio, nativeDisplayAudio, displayRequest;
 function endShare() {
+  layout.preview(null);
   displayRequest?.abort();
   displayRequest = null;
   nativeDisplayAudio?.stop();
@@ -946,6 +968,7 @@ async function shareScreen(preferTab = false) {
       return;
     }
     display = track;
+    layout.preview(track);
     capturing = false;
     if (useNativeAudio) {
       const captured = await startSystemAudio(request.signal);

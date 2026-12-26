@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { createApp } from "../server.js";
 
-test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }) => {
+test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }, testInfo) => {
   const { server, io } = await createApp(":memory:");
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const url = `http://127.0.0.1:${server.address().port}`;
@@ -130,6 +130,9 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }) =>
     const videoEncoding = () => a.evaluate(() => window.testPeers.flatMap(pc => pc.getSenders()).find(sender => sender.track?.kind === "video")?.getParameters().encodings[0]);
     await expect.poll(async () => (await videoEncoding())?.maxBitrate).toBe(1800000);
     expect((await videoEncoding()).maxFramerate).toBe(30);
+    await expect(b.locator(".share-stage")).toBeVisible();
+    await expect(b.locator(".call-dock")).toBeVisible();
+    await b.screenshot({ path: testInfo.outputPath("webrtc-stage.png"), animations: "disabled" });
     await b
       .getByRole("button", { name: "İzlemeyi bırak", exact: true })
       .click();

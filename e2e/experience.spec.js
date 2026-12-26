@@ -22,7 +22,7 @@ test('okunmamış/bahsetme rozetleri, güvenli yanıt ve kanal/DM araması',asyn
     await a.evaluate(()=>window.testSocket.emitWithAck('friend',{action:'request',name:'MertFeature'}));await b.evaluate(()=>window.testSocket.emitWithAck('friend',{action:'accept',name:'BurakFeature'}));
     await a.evaluate(()=>{window.notificationRequests=0;Notification.requestPermission=async()=>{window.notificationRequests++;return 'denied';};});
     expect(await a.evaluate(()=>window.notificationRequests)).toBe(0);
-    await a.locator('#open-audio-settings').click();await a.locator('#application-tab').click();await a.locator('#mention-notifications').click();await expect(a.locator('#mention-notifications')).not.toBeChecked();expect(await a.evaluate(()=>window.notificationRequests)).toBe(1);await a.locator('#close-audio-settings').click();
+    await a.locator('#open-audio-settings').click();await a.locator('#profile-tab').click();await a.locator('#mention-notifications').click();await expect(a.locator('#mention-notifications')).not.toBeChecked();expect(await a.evaluate(()=>window.notificationRequests)).toBe(1);await a.locator('#close-audio-settings').click();
     await a.locator('#rooms .room').filter({hasText:/^#\s*oyun/}).click();
     await b.locator('#show-chat').click();
     const original='<img src=x onerror="window.quoteXss=1"> @BurakFeature';
@@ -85,6 +85,12 @@ test('2FA kurulumu yedek kodları bir kez gösterir; kaydettikten sonra form sı
   await page.locator('#account-code').fill(new TOTP({secret:Secret.fromBase32(secret)}).generate());await page.getByRole('button',{name:'Kodu doğrula',exact:true}).click();
   await expect(page.locator('#name-form pre')).toBeVisible();
   const codes=(await page.locator('#name-form pre').textContent()).split('\n');expect(codes).toHaveLength(8);expect(new Set(codes).size).toBe(8);
+  await expect(page.locator('.recovery-grid span')).toHaveCount(8);
+  expect(await page.locator('.recovery-grid').evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length)).toBe(2);
+  await page.evaluate(()=>{navigator.clipboard.writeText=async value=>{window.copiedRecovery=value;};});
+  await page.getByRole('button',{name:'Tümünü Kopyala',exact:true}).click();
+  await expect(page.getByRole('status').filter({hasText:'Kodlar kopyalandı.'})).toBeVisible();
+  expect(await page.evaluate(()=>window.copiedRecovery)).toBe(codes.join('\n'));
   await page.getByRole('button',{name:'Kodları kaydettim',exact:true}).click();await expect(page.locator('#connection')).toHaveText('Çevrimiçi');
   await page.locator('#open-audio-settings').click();await page.locator('#account-tab').click();await expect(page.locator('#name-form pre')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'İki adımlı doğrulamayı kapat',exact:true})).toBeVisible();expect(errors).toEqual([]);

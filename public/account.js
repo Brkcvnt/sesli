@@ -112,9 +112,20 @@ export async function authenticate() {
         const panel = document.createElement("section"), title = document.createElement("h4"), codes = document.createElement("pre"), done = document.createElement("button");
         title.textContent = "Yedek kurtarma kodların";
         const hint = document.createElement("p"); hint.textContent = "Bu kodlar yalnızca şimdi gösterilir. Güvenli bir yere kaydet; her kod bir kez kullanılabilir.";
-        codes.textContent = result.recoveryCodes.join("\n");
+        codes.className = "recovery-grid";
+        for (const code of result.recoveryCodes) {
+          const item = document.createElement("span"); item.textContent = code;
+          if (codes.childNodes.length) codes.append("\n");
+          codes.append(item);
+        }
+        const copy = document.createElement("button"), copied = document.createElement("p");
+        copy.type = "button"; copy.textContent = "Tümünü Kopyala"; copied.setAttribute("role", "status");
+        copy.onclick = async () => {
+          try { await navigator.clipboard.writeText(result.recoveryCodes.join("\n")); copied.textContent = "Kodlar kopyalandı."; }
+          catch { copied.textContent = "Kopyalanamadı; kodları seçip kopyalayabilirsin."; }
+        };
         done.type = "button"; done.textContent = "Kodları kaydettim"; done.onclick = () => location.reload();
-        panel.append(title, hint, codes, done); form.replaceChildren(panel);
+        panel.append(title, hint, codes, copy, copied, done); form.replaceChildren(panel);
         el("audio-dialog").addEventListener("close", () => location.reload(), { once: true });
         return;
       }
