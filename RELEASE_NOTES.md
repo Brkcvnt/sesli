@@ -1,4 +1,12 @@
-# Sesli 0.5.1
+# Sesli 0.5.2
+
+- Parola alt sınırı korunarak hesap bazlı kalıcı giriş/2FA bekleme bütçesi ve atomik 2FA etkinleştirme eklendi.
+- Sinyallerde katı alan/boyut doğrulaması, düşük hız bütçesi ve sunucunun yetkili susturma durumunun aktarılması eklendi. Mesh yapısındaki medya denetimi sınırları docs/GUVENLIK.md dosyasında açıklanır.
+- Eklerde günlük/hesap/sunucu/genel depolama kotaları ve sınırlı PNG/JPEG yeniden kodlama ile EXIF temizliği eklendi.
+- Davetlerde kullanıcı adı normalizasyonu, engel/yasak kontrolü ve daha hafif çevrim içi durum bildirimleri eklendi.
+- Windows ve Linux DEB güncellemeleri sabit Ed25519 anahtarına bağlı paket imzalarıyla doğrulanır; APK ve Flatpak'ın mevcut imzaları korunur. Yeni özel anahtar kaynak koduna eklenmez. Eski istemciler bu korumayı edinmek için önce 0.5.2'ye yükseltilmelidir.
+
+## 0.5.1 düzeltmeleri
 
 - Android ekran izninden dönüldüğünde güncelleyicinin yanlışlıkla açılması düzeltildi. Ekran yakalama ve kurulum izinleri ayrıdır; güncelleyici yalnızca etkin bir kurulum işleminin sonucunu işler.
 - Android’de Hoparlör / ses çıkışı düğmesi ana ses paneline taşındı. Hoparlör ve ahize seçimi Bluetooth iznine bağlı değildir; Bluetooth için gerektiğinde ayrıca izin istenir.

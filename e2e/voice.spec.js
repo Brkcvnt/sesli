@@ -76,7 +76,7 @@ test("iki katılımcı mesajlaşır ve gerçek WebRTC bağlantısı kurar", asyn
   );
   expect(await b.evaluate(() => window.unchangedLists)).toBe(0);
   await expect(b.locator("#network-status")).toContainText(/Ping \d+ ms/);
-  await a.getByRole("button", { name: /oyun/ }).click();
+  await a.locator("#rooms .room").filter({ hasText: /^#?\s*oyun/ }).click();
   await expect(a.locator("#leave-voice")).toBeVisible();
   await a.locator("#rooms .room").filter({ hasText: "Oyun Odası" }).click();
   await expect(a.locator("#voice-count")).toHaveText("1 kişi seste");

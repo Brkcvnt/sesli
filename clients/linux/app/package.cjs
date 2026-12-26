@@ -1,8 +1,11 @@
 const { mkdir, open, unlink } = require('node:fs/promises');
-const { createHash, randomUUID } = require('node:crypto');
+const { createHash, randomUUID, verify } = require('node:crypto');
 const path = require('node:path');
 async function downloadDeb(release, directory, progress, request = fetch) {
   const asset = release.assets?.['linux-deb'];
+  const key = '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAq/x5UF82y8pReC4qk/jgdjmtPFYJDAbDDtYMz5Wond0=\n-----END PUBLIC KEY-----\n';
+  const identity = `${release.version}\nSesli-Linux.deb\n${asset?.size}\n${asset?.sha256}\n`;
+  if (typeof asset?.signature !== 'string' || !/^[A-Za-z0-9+/]{86}==$/.test(asset.signature) || !verify(null, Buffer.from(identity), key, Buffer.from(asset.signature, 'base64'))) throw Error('Güncelleme imzası doğrulanamadı.');
   if (!/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(release.version) ||
       asset?.url !== `https://github.com/Brkcvnt/sesli/releases/download/v${release.version}/Sesli-Linux.deb` ||
       !/^[a-f0-9]{64}$/.test(asset.sha256) || !Number.isSafeInteger(asset.size) || asset.size < 1 || asset.size > 536870912) throw Error('Paket bilgisi doğrulanamadı.');

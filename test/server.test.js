@@ -107,7 +107,7 @@ test(
     const signal = once(b, "signal");
     a.emit("signal", {
       to: b.id,
-      data: { description: { type: "offer", sdp: "test" } },
+      data: { description: { type: "offer", sdp: "v=0\r\n" } },
     });
     assert.equal((await signal).from, a.id);
     const next = once(a, "state");

@@ -53,7 +53,7 @@ test("moderasyon yetkisi, özel kanal, sunucu profili, ses politikası ve yasak 
   await member.emitWithAck("voice", voice.id);
   const signals = [];
   app.io.sockets.sockets.get(guest.id).onAnyOutgoing((event, data) => { if (event === "signal") signals.push(data); });
-  member.emit("signal", { to: guest.id, data: { candidate: { candidate: "test" } } });
+  member.emit("signal", { to: guest.id, data: { candidate: { candidate: "candidate:1" } } });
   await member.emitWithAck("userCard", { server: created.id, name: "Uye" });
   assert.deepEqual(signals, []);
   assert.deepEqual(await moderate(member, "move", "Uye", { room: secondVoice.id }), {});

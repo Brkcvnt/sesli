@@ -31,8 +31,20 @@ static class Updates {
     }
     internal static async Task<Package> Latest(string origin, string platform) {
         using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) })
-        using (var document = JsonDocument.Parse(await http.GetStringAsync(origin + "/api/updates")))
-            return Parse(document.RootElement, platform);
+        using (var document = JsonDocument.Parse(await http.GetStringAsync(origin + "/api/updates"))) {
+            var package = Parse(document.RootElement, platform);
+            string file = platform == "windows-arm64" ? "Sesli-Kurulum-ARM64.exe" : "Sesli-Kurulum.exe";
+            VerifySignature(package, file, document.RootElement.GetProperty("assets").GetProperty(platform).GetProperty("signature").GetString());
+            return package;
+        }
+    }
+    internal static void VerifySignature(Package package, string file, string encoded) {
+            var signature = Convert.FromBase64String(encoded);
+            var signer = new Org.BouncyCastle.Crypto.Signers.Ed25519Signer();
+            signer.Init(false, new Org.BouncyCastle.Crypto.Parameters.Ed25519PublicKeyParameters(Convert.FromBase64String("q/x5UF82y8pReC4qk/jgdjmtPFYJDAbDDtYMz5Wond0="), 0));
+            byte[] payload = System.Text.Encoding.UTF8.GetBytes(package.Version.ToString(3) + "\n" + file + "\n" + package.Size.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n" + package.Hash + "\n");
+            signer.BlockUpdate(payload, 0, payload.Length);
+            if (!signer.VerifySignature(signature)) throw new Exception("Güncelleme imzası doğrulanamadı. Kurulum başlatılmadı.");
     }
     internal static async Task<string> Download(Package package, Action<int> progress) {
         string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sesli", "Updates");
@@ -80,7 +92,12 @@ static class Updates {
             File.WriteAllBytes(file, new byte[]{1,2,3});
             var package = new Package { Size = 3, Hash = Convert.ToHexString(SHA256.HashData(new byte[]{1,2,3})).ToLowerInvariant() };
             Verify(file, package).GetAwaiter().GetResult();
+            package.Version = new Version(0,4,1);
+            VerifySignature(package, "Sesli-Kurulum.exe", "zYFkPg/p7AtUdoN6L/ibJ1ZuWSENW+FDl4Obs457i16Bi5plVo/Z6WKUPzokuut3xFifMpL7S/zp2An+Jt39BA==");
             package.Hash = hash;
+            bool badSignature = false;
+            try { VerifySignature(package, "Sesli-Kurulum.exe", "zYFkPg/p7AtUdoN6L/ibJ1ZuWSENW+FDl4Obs457i16Bi5plVo/Z6WKUPzokuut3xFifMpL7S/zp2An+Jt39BA=="); } catch { badSignature = true; }
+            if (!badSignature) throw new Exception("Değiştirilmiş imzalı paket reddedilmedi.");
             bool rejected = false; try { Verify(file, package).GetAwaiter().GetResult(); } catch { rejected = true; }
             if (!rejected) throw new Exception("Bozuk paket reddedilmedi.");
         } finally { File.Delete(file); }

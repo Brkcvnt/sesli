@@ -5,6 +5,7 @@ import { moderation } from "./moderation.js";
 import { iceProvider } from "./turn.js";
 import { releaseProvider } from "./updates.js";
 import { on } from "./limits.js";
+import { validSignal } from "./signaling.js";
 process.env.PUBLIC_URL ||= process.env.RENDER_EXTERNAL_URL || "";
 import express from "express";
 import { createServer } from "node:http";
@@ -13,6 +14,7 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import compression from "compression";
+import { cleanImage, reserveUpload } from "./uploads.js";
 const version = JSON.parse(
   readFileSync(new URL("./package.json", import.meta.url)),
 ).version;
@@ -26,7 +28,7 @@ export async function createApp(
   else if (process.env.PUBLIC_URL) app.set("trust proxy", "loopback");
   const server = createServer(app);
   app.use(compression());
-  const io = new Server(server, { maxHttpBufferSize: 256 * 1024 });
+  const io = new Server(server, { maxHttpBufferSize: 96 * 1024 });
   const db = await accounts(app, io, file);
   const lockAuthor = async name => {
     // Pair message writes with account deletion's parent-row lock.
@@ -218,7 +220,7 @@ export async function createApp(
     "/api/attachment/:room",
     (req, res, next) => {
       const name = app.locals.identity(req);
-      if (!name || !trustedOrigin(req)) return res.sendStatus(403);
+      if (!name || req.headers["sec-fetch-site"] === "cross-site" || !trustedOrigin(req)) return res.sendStatus(403);
       const time = Date.now();
       if (time - (uploadTimes.get(name) || 0) < 3000)
         return res
@@ -251,13 +253,18 @@ export async function createApp(
       } catch {
         return res.status(400).json({ error: "Geçersiz dosya adı." });
       }
-      const bytes = req.body;
+      let bytes = req.body;
       const mime =
         bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a"
           ? "image/png"
           : bytes.subarray(0, 3).toString("hex") === "ffd8ff"
             ? "image/jpeg"
             : "application/octet-stream";
+      if (mime !== "application/octet-stream") {
+        try {
+          bytes = await cleanImage(bytes, mime);
+        } catch { return res.status(400).json({ error: "Görsel okunamadı veya güvenli boyutu aşıyor." }); }
+      }
       const message = {
         id: randomUUID(),
         name,
@@ -269,7 +276,9 @@ export async function createApp(
       };
       try {
         await db.transaction(async () => {
+          if (/^postgres(?:ql)?:\/\//.test(file)) await db.prepare("SELECT id FROM servers WHERE id='community' FOR UPDATE").get();
           await lockAuthor(name);
+          await reserveUpload(db, name, room.server, bytes.length);
           await db
             .prepare("INSERT INTO messages VALUES(?,?,?,?,?,?)")
             .run(message.id, room.id, name, name, filename, message.time);
@@ -283,7 +292,7 @@ export async function createApp(
             .run(room.id, room.id);
         });
       } catch {
-        return res.status(500).json({ error: "Dosya kaydedilemedi." });
+        return res.status(429).json({ error: "Dosya kaydedilemedi. Günlük veya depolama kotası dolmuş olabilir." });
       }
       io.to(room.id).emit("message", message);
       res.json({});
@@ -312,9 +321,10 @@ export async function createApp(
       .prepare("SELECT 1 FROM server_roles WHERE server=? AND name=?")
       .get(id, name));
   moderationTools = await moderation(io, db, users, { rooms, publish, publishServers, canManage, canModerate });
-  const social = await friends(io, db, users, publishServers, moderationTools.banned);
+  const social = await friends(io, db, users, publishServers, moderationTools.banned, /^postgres(?:ql)?:\/\//.test(file));
   io.on("connection", (socket) => {
     let lastMessage = 0;
+    const descriptions = new Map();
     on(socket, "serverRole", async (request, ack) => {
       const user = users.get(socket.id);
       if (!user || typeof ack !== "function") return;
@@ -723,7 +733,7 @@ export async function createApp(
       const msg = {
         id: randomUUID(),
         name: user.name,
-        author: user.id,
+        author: user.name,
         room: user.room,
         body: body.trim().slice(0, 2000),
         time: Date.now(),
@@ -856,11 +866,17 @@ export async function createApp(
       }
     });
     on(socket, "signal", (payload) => {
-      if (!payload || typeof payload.to !== "string") return;
+      if (!payload || typeof payload.to !== "string" || payload.to.length > 64 || !validSignal(payload.data)) return;
       const a = users.get(socket.id),
         b = users.get(payload.to);
+      if (payload.data.description) {
+        const now = Date.now();
+        if (now - (descriptions.get(payload.to) || 0) < 500) return;
+        if (descriptions.size >= 64) descriptions.delete(descriptions.keys().next().value);
+        descriptions.set(payload.to, now);
+      }
       if (a?.voice && b?.voice && !a.serverDeafened && !b.serverDeafened && a.server === b.server && a.voiceRoom === b.voiceRoom)
-        io.to(b.id).emit("signal", { from: a.id, data: payload.data });
+        io.to(b.id).emit("signal", { from: a.id, data: payload.data, serverMuted: !!a.serverMuted });
     });
     on(socket, "disconnect", () => {
       const id = users.get(socket.id)?.server;

@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { on } from "./limits.js";
 
-export async function friends(io, db, users, publishServers, banned) {
+export async function friends(io, db, users, publishServers, banned, remote = false) {
+  const lockPair = (a, b) => db.prepare("SELECT name FROM accounts WHERE name IN(?,?) ORDER BY name" + (remote ? " FOR UPDATE" : "")).all(a, b);
   await db.exec(`CREATE TABLE IF NOT EXISTS friendships(
     sender TEXT REFERENCES accounts(name) ON DELETE CASCADE,
     recipient TEXT REFERENCES accounts(name) ON DELETE CASCADE,
@@ -193,6 +194,7 @@ export async function friends(io, db, users, publishServers, banned) {
             return ack({ error: "Arkadaşlık isteği bulunamadı." });
         } else if (request.action === "block") {
           await db.transaction(async () => {
+            await lockPair(self, name);
             await db
               .prepare("INSERT INTO blocks VALUES(?,?) ON CONFLICT DO NOTHING")
               .run(self, name);
@@ -233,6 +235,12 @@ export async function friends(io, db, users, publishServers, banned) {
         typeof request.server !== "string"
       )
         return ack({ error: "Geçersiz davet." });
+      if (request.name.length > 24 || request.server.length > 64) return ack({ error: "Geçersiz davet." });
+      const target = await db.prepare("SELECT name FROM accounts WHERE lower(name)=lower(?)").get(request.name.trim());
+      if (!target) return ack({ error: "Davet gönderilemiyor." });
+      request = { ...request, name: target.name };
+      if (await banned(request.server, request.name) || await db.prepare("SELECT 1 FROM blocks WHERE (blocker=? AND blocked=?) OR (blocker=? AND blocked=?)").get(self, request.name, request.name, self))
+        return ack({ error: "Davet gönderilemiyor." });
       const member = await db
         .prepare("SELECT 1 FROM server_members WHERE server=? AND name=?")
         .get(request.server, self);
@@ -253,11 +261,18 @@ export async function friends(io, db, users, publishServers, banned) {
       )
         return ack({ error: "Arkadaşın zaten bu sunucuda." });
       try {
-        await db
+        const result = await db.transaction(async () => {
+          await lockPair(self, request.name);
+          if (await banned(request.server, request.name) || await db.prepare("SELECT 1 FROM blocks WHERE (blocker=? AND blocked=?) OR (blocker=? AND blocked=?)").get(self, request.name, request.name, self)) return { error: "Davet gönderilemiyor." };
+          if (!await db.prepare("SELECT 1 FROM server_members WHERE server=? AND name=?").get(request.server, self) || !await db.prepare("SELECT 1 FROM friendships WHERE accepted=1 AND ((sender=? AND recipient=?) OR (sender=? AND recipient=?))").get(self, request.name, request.name, self)) return { error: "Davet gönderilemiyor." };
+          await db
           .prepare(
             "INSERT INTO server_invitations VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
           )
           .run(randomUUID(), request.server, self, request.name);
+          return {};
+        });
+        if (result.error) return ack(result);
       } catch {
         return ack({ error: "Davet kaydedilemedi." });
       }
@@ -278,9 +293,12 @@ export async function friends(io, db, users, publishServers, banned) {
         .get(request.id, self);
       if (!invite)
         return ack({ error: "Davet bulunamadı veya sunucu silinmiş." });
-      if (request.accept && await banned(invite.server, self)) return ack({ error: "Bu sunucuya erişimin yasaklandı." });
+      if (request.accept && (await banned(invite.server, self) || await db.prepare("SELECT 1 FROM blocks WHERE (blocker=? AND blocked=?) OR (blocker=? AND blocked=?)").get(self, invite.sender, invite.sender, self))) return ack({ error: "Davet kabul edilemiyor." });
       try {
         await db.transaction(async () => {
+          await lockPair(self, invite.sender);
+          if (!await db.prepare("SELECT 1 FROM server_invitations WHERE id=? AND recipient=?").get(invite.id, self)) throw Error("Davet artık geçerli değil.");
+          if (request.accept && (await banned(invite.server, self) || await db.prepare("SELECT 1 FROM blocks WHERE (blocker=? AND blocked=?) OR (blocker=? AND blocked=?)").get(self, invite.sender, invite.sender, self))) throw Error("Davet kabul edilemiyor.");
           if (request.accept)
             await db
               .prepare(
@@ -300,15 +318,21 @@ export async function friends(io, db, users, publishServers, banned) {
       ack(request.accept ? { id: invite.server } : {});
     });
     on(socket, "disconnect", async () => {
-      for (const name of socket.data.socialContacts || []) await publish(name);
+      if (socket.data.accountDeleted) {
+        for (const name of socket.data.socialContacts || []) await publish(name);
+      } else presence(socket);
     });
   });
   return {
     publish,
     async connected(socket) {
       socket.data.socialContacts = await contacts(socket.data.name);
-      for (const name of socket.data.socialContacts) await publish(name);
+      presence(socket);
       return await read(socket.data.name);
     },
   };
+  function presence(socket) {
+    const targets = (socket.data.socialContacts || []).map(name => "account:" + name);
+    if (targets.length) io.to(targets).emit("friendPresence", { name: socket.data.name, online: !!io.sockets.adapter.rooms.get("account:" + socket.data.name)?.size });
+  }
 }

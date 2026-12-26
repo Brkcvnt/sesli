@@ -324,6 +324,10 @@ socket.on("social", (value) => {
   socialState = value;
   renderFriends();
 });
+socket.on("friendPresence", value => {
+  const friend = socialState.friends.find(person => person.name === value.name);
+  if (friend && typeof value.online === "boolean") { friend.online = value.online; renderFriends(); }
+});
 socket.on("userUpdate", (value) => {
   const user = state.users.find((u) => u.id === value.id);
   if (!user) return;
@@ -1108,9 +1112,11 @@ async function syncPeers() {
     }
   }
 }
-socket.on("signal", async ({ from, data }) => {
+socket.on("signal", async ({ from, data, serverMuted }) => {
   try {
     if (!stream) return;
+    const sender = state.users.find(user => user.id === from);
+    if (sender && typeof serverMuted === "boolean") { sender.serverMuted = serverMuted; applyAudio(); }
     const peer = await makePeer(from);
     if (!peer) return;
     const { pc } = peer;
@@ -1138,7 +1144,7 @@ socket.on("signal", async ({ from, data }) => {
       }
     } else if (data.candidate) {
       if (pc.remoteDescription) await pc.addIceCandidate(data.candidate);
-      else peer.candidates.push(data.candidate);
+      else if (peer.candidates.length < 64) peer.candidates.push(data.candidate);
     }
   } catch {
     $("voice-status").textContent =

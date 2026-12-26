@@ -50,6 +50,10 @@ export async function accounts(app, io, file) {
  `);
   if ((await db.columns("accounts")).includes("recovery"))
     await db.exec("ALTER TABLE accounts DROP COLUMN recovery");
+  for (const column of ["auth_failures", "auth_until"])
+    if (!(await db.columns("accounts")).includes(column)) await db.exec(`ALTER TABLE accounts ADD COLUMN ${column} BIGINT NOT NULL DEFAULT 0`);
+  for (const column of ["upload_day", "upload_bytes"])
+    if (!(await db.columns("accounts")).includes(column)) await db.exec(`ALTER TABLE accounts ADD COLUMN ${column} BIGINT NOT NULL DEFAULT 0`);
   await db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS account_name_nocase ON accounts(lower(name));
     CREATE TABLE IF NOT EXISTS sessions(
       key TEXT PRIMARY KEY, name TEXT NOT NULL REFERENCES accounts(name) ON DELETE CASCADE,
@@ -129,6 +133,7 @@ export async function accounts(app, io, file) {
     rateLimit({
       windowMs: 60000,
       limit: 30,
+      skip: req => ["/me", "/logout"].includes(req.path),
       message: { error: "Bir dakika sonra tekrar dene." },
     }),
   );
@@ -184,7 +189,7 @@ export async function accounts(app, io, file) {
     if (action === "signup" && !active) {
       if (password.length < 6)
         return fail("Yeni parola 6–128 karakter olmalı.");
-      if (account) return fail("Bu ad kullanımda.");
+      if (account) return fail("Hesap oluşturulamadı. Bilgilerini kontrol et.");
       const hash = await argon.hash(password);
       if (
         !(
@@ -195,13 +200,23 @@ export async function accounts(app, io, file) {
             .run(user, hash)
         ).changes
       )
-        return fail("Bu ad kullanımda.");
+        return fail("Hesap oluşturulamadı. Bilgilerini kontrol et.");
       if (
         !process.env.PUBLIC_URL &&
         (await db.prepare("SELECT count(*) AS n FROM accounts").get()).n === 1
       )
         await db.prepare("INSERT INTO admins VALUES(?)").run(user);
     } else {
+      if (account) {
+        const now = Date.now();
+        const attempt = await db.prepare(`UPDATE accounts SET auth_failures=auth_failures+1,
+          auth_until=CASE WHEN auth_failures<4 THEN 0 ELSE ? + CASE WHEN auth_failures<9 THEN 30000 WHEN auth_failures<14 THEN 60000 WHEN auth_failures<19 THEN 120000 WHEN auth_failures<24 THEN 300000 ELSE 900000 END END
+          WHERE name=? AND auth_until<=?`).run(now, account.name, now);
+        if (!attempt.changes) {
+          res.set("Retry-After", String(Math.max(1, Math.ceil((account.auth_until-now)/1000))));
+          return res.status(429).json({ error: "Çok fazla deneme. Bir süre sonra tekrar dene." });
+        }
+      }
       if (
         !(await argon.verify(
           account?.password || (await dummyPassword),
@@ -236,6 +251,7 @@ export async function accounts(app, io, file) {
           return fail("Yeni doğrulama kodunu gir.");
       }
       if (action === "setup" && !current.secret) {
+        await db.prepare("UPDATE accounts SET auth_failures=0,auth_until=0 WHERE name=?").run(current.name);
         session.pending = new Secret().base32;
         await save(key, session);
         return res.json({ secret: session.pending });
@@ -243,16 +259,18 @@ export async function accounts(app, io, file) {
       if (
         action === "enable" &&
         !current.secret &&
-        session.pending &&
-        verify(session.pending) !== null
+        session.pending
       ) {
-        await db
-          .prepare("UPDATE accounts SET secret=?,last=? WHERE name=?")
+        const verifiedStep = verify(session.pending);
+        if (verifiedStep === null) return fail();
+        const enabled = await db
+          .prepare("UPDATE accounts SET secret=?,last=? WHERE name=? AND secret IS NULL")
           .run(
             vault.seal(session.pending),
-            verify(session.pending),
+            verifiedStep,
             current.name,
           );
+        if (!enabled.changes) return fail("İki adımlı doğrulama değişti. Yeniden giriş yap.");
         delete session.pending;
         await save(key, session);
       } else if (action === "disable" && current.secret) {
@@ -262,6 +280,10 @@ export async function accounts(app, io, file) {
       } else if (action === "delete") {
         const result = await deleteAccountData(db, current.name, remote);
         if (result.error) return fail(result.error);
+        for (const id of io.sockets.adapter.rooms.get("account:" + current.name) || []) {
+          const activeSocket = io.sockets.sockets.get(id);
+          if (activeSocket) activeSocket.data.accountDeleted = true;
+        }
         for (const message of result.messages) io.to(message.room).emit("messageChanged", { id: message.id, body: null });
         res.clearCookie("sesli", cookieOptions(req));
       } else if (
@@ -283,6 +305,7 @@ export async function accounts(app, io, file) {
         )
           return fail();
       } else if (!["login", "others"].includes(action)) return fail();
+      await db.prepare("UPDATE accounts SET auth_failures=0,auth_until=0 WHERE name=?").run(current.name);
       if (action !== "login") {
         for (const [id, s] of sessions)
           if (s.name === current.name && (id !== key || action === "delete"))

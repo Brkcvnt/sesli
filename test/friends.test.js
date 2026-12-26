@@ -95,7 +95,7 @@ test(
       ).error,
     );
     assert.deepEqual(
-      await a.emitWithAck("inviteFriend", { name: "Mert", server: created.id }),
+      await a.emitWithAck("inviteFriend", { name: "mErT", server: created.id }),
       {},
     );
     assert.equal(b.social.invitations[0].name, "Arkadaş sunucusu");
@@ -144,6 +144,9 @@ test(
     ).state.rooms.find((r) => r.kind === "text").id;
     await a.emitWithAck("join", uploadRoom);
     const uploaded = new Promise((resolve) => a.once("message", resolve));
+    assert.equal((await fetch(url + "/api/attachment/" + uploadRoom, {
+      method: "POST", headers: { Origin: url, Cookie: a.cookie, "Sec-Fetch-Site": "cross-site" }, body: "blocked",
+    })).status, 403);
     const upload = await fetch(url + "/api/attachment/" + uploadRoom, {
       method: "POST",
       headers: {
@@ -172,6 +175,7 @@ test(
     assert.match(download.headers.get("content-disposition"), /attachment/);
     assert.equal(b.social.invitations.length, 0);
     await a.emitWithAck("friend", { action: "block", name: "mert" });
+    assert.ok((await a.emitWithAck("inviteFriend", { name: "MERT", server: created.id })).error);
     assert.deepEqual(
       a.social.blocked.map((p) => p.name),
       ["Mert"],

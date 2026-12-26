@@ -31,7 +31,7 @@ export function eventBudget(now = Date.now) {
     if (!events.has(event)) event = "unknown";
     const [capacity, period] =
       event === "signal"
-        ? [160, 1000]
+        ? [80, 2000]
         : event === "manageServer"
           ? [10, 60000]
           : [40, 10000];
