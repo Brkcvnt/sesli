@@ -3,15 +3,13 @@ import assert from "node:assert/strict";
 import { mkdtemp, readdir, readFile, unlink, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createHash } from "node:crypto";
 import update from "../clients/linux/app/package.cjs";
 
 test("Linux paketi indirildikten sonra hash ve boyut doğrulanır; hatalı dosya bırakılmaz", async () => {
   const directory = await mkdtemp(join(tmpdir(), "sesli-update-test-"));
   const bytes = Buffer.from([1, 2, 3]);
-  const asset = { url: "https://github.com/Brkcvnt/sesli/releases/download/v0.4.1/Sesli-Linux.deb", size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
-  const release = { version: "0.4.1", assets: { "linux-deb": asset } };
-  asset.signature = "8aRihgBgvMtQg3zEs/joE9jfDUqzQAWglwu2hsI/RBpw0VP+LKmdKpodJfqYEpv6E3P76vdL32aVbR5YDgl2CQ==";
+  const release = JSON.parse(await readFile(new URL("../contracts/fixtures.json", import.meta.url), "utf8")).updates;
+  const asset = release.assets["linux-deb"];
   let requests = 0;
   const request = async (_url, options) => { requests++; assert.ok(options.signal); return new Response(bytes); };
   try {

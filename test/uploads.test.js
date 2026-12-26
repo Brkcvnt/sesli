@@ -21,8 +21,8 @@ test("görsel yeniden kodlanır, EXIF ve eklenmiş içerik kaldırılır", async
 test("yükleme kotaları kullanıcı, sunucu, genel ve günlük sınırda reddeder", async () => {
   const mb = 1024*1024;
   for (const counts of [[200*mb,0,0], [0,25*mb,0], [0,0,50*mb], [0,0,0]]) {
-    let i = 0, writes = 0;
-    const db = { prepare: () => ({ get: async () => ({ bytes: counts[i++] }), run: async () => { writes++; return { changes: 0 }; } }) };
+    let writes = 0;
+    const db = { prepare: () => ({ get: async () => ({ total: counts[0], owned: counts[1], server: counts[2] }), run: async () => { writes++; return { changes: 0 }; } }) };
     await assert.rejects(reserveUpload(db, "test", "server", 1));
     assert.equal(writes, counts.every(n => n===0) ? 1 : 0);
   }

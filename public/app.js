@@ -11,6 +11,7 @@ import { audioPreferences, audioRouter } from "./audio-preferences.js";
 import { audioSettings } from "./audio-settings.js";
 import { userMenu } from "./user-menu.js";
 import { channelGroup, editChannel } from "./channels.js";
+import { profileEditor } from "./profile-editor.js";
 import { icon } from "./icons.js";
 import "./updates.js";
 const username = await authenticate();
@@ -187,36 +188,9 @@ function avatar(name) {
   if (user?.status) el.dataset.status = user.status;
   return el;
 }
-let profileAvatar = "";
-$("edit-profile").onclick = async () => {
-  try {
-    const value = await socket.timeout(5000).emitWithAck("profile", null);
-    if (value.error) throw Error(value.error);
-    profileAvatar = value.avatar; $("profile-status").value = value.status;
-    $("profile-avatar").value = ""; $("profile-error").textContent = "";
-    $("profile-dialog").showModal();
-  } catch { toast("Profil açılamadı."); }
-};
-$("remove-avatar").onclick = () => { profileAvatar = ""; $("profile-avatar").value = ""; };
-$("close-profile").onclick = () => $("profile-dialog").close();
-$("profile-form").onsubmit = async (event) => {
-  event.preventDefault(); event.submitter.disabled = true;
-  try {
-    const file = $("profile-avatar").files[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) throw Error("Avatar en fazla 5 MB olmalı.");
-      const bitmap = await createImageBitmap(file);
-      const canvas = document.createElement("canvas"); canvas.width = canvas.height = 128;
-      const size = Math.min(bitmap.width, bitmap.height);
-      canvas.getContext("2d").drawImage(bitmap, (bitmap.width - size) / 2, (bitmap.height - size) / 2, size, size, 0, 0, 128, 128); bitmap.close();
-      profileAvatar = canvas.toDataURL("image/png");
-    }
-    const value = await socket.timeout(5000).emitWithAck("profile", { avatar: profileAvatar, status: $("profile-status").value });
-    if (value.error) throw Error(value.error);
-    $("profile-dialog").close();
-  } catch (error) { $("profile-error").textContent = error.message; }
-  finally { event.submitter.disabled = false; }
-};
+profileEditor(socket, username, toast);
+$("new-server").replaceChildren(icon("plus"));
+$("download-app").replaceChildren(icon("download"));
 function showChat(chat) {
   mobilePane("chat");
   $("friends-view").hidden = true;

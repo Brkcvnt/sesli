@@ -1,4 +1,13 @@
-# Sesli 0.5.3
+# Sesli 0.5.4
+
+- Profil düzenleyicisi canlı avatar önizlemesi, durum gösterimi, dosya doğrulaması ve mobil uyumla yenilendi.
+- Sol sunucu şeridindeki düğmeler ve SVG ikonlar hizalandı; dar ekran kesilmeleri giderildi.
+- Sunucu, mesaj ve ses olayları ayrı modüllere taşındı; yetki ve hız kontrolleri korundu.
+- Hassas veri yazmayan JSON hata logları, ortak sözleşme fikstürleri ve JSDoc tip kontrolü eklendi.
+- Kanal belleği yalnızca başarılı veritabanı işlemi sonrasında yenilenir; kota ve ek indirme sorguları sadeleştirildi.
+- Parola alt sınırı ve mevcut API/veritabanı sözleşmeleri korundu.
+
+## 0.5.3 düzeltmeleri
 
 - SDP hız sınırı oda ve yetki doğrulamasından sonra uygulanır; bağlantıya özel bütçe korunur.
 - Dolu günlük dosya kotası görsel çözümlemeden önce reddedilir; görsel işlem yoğunluğu 503 ve Retry-After döndürür.

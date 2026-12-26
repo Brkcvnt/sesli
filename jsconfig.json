@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "strict": true,
+    "module": "NodeNext",
+    "target": "ES2022",
+    "types": ["node"],
+    "skipLibCheck": true
+  },
+  "include": ["contracts.js", "logger.js", "rooms.js", "servers.js", "messages.js", "voice.js", "uploads.js", "updates.js", "signaling.js"]
+}

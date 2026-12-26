@@ -1,6 +1,6 @@
 import { on } from "./limits.js";
 
-export async function moderation(io, db, users, { rooms, publish, publishServers, canManage, canModerate }) {
+export async function moderation(io, db, users, { rooms, changeRooms, publish, publishServers, canManage, canModerate }) {
   await db.exec(`CREATE TABLE IF NOT EXISTS server_profiles(
     server TEXT REFERENCES servers(id) ON DELETE CASCADE,
     name TEXT REFERENCES accounts(name) ON DELETE CASCADE,
@@ -42,8 +42,10 @@ export async function moderation(io, db, users, { rooms, publish, publishServers
       if (typeof request.name !== "string" || !request.name.trim() || request.name.trim().length > 32 || typeof request.category !== "string" || request.category.trim().length > 32 || typeof request.private !== "boolean") return ack({ error: "Geçersiz kanal ayarı." });
       if (rooms.some(other => other.server === room.server && other.id !== room.id && other.name === request.name.trim())) return ack({ error: "Bu kanal adı zaten kullanılıyor." });
       if (request.private && !rooms.some(other => other.server === room.server && other.kind === room.kind && other.id !== room.id && !other.private)) return ack({ error: "Sunucuda herkese açık en az bir metin ve ses kanalı kalmalı." });
-      await db.prepare("UPDATE rooms SET name=?,category=?,private=? WHERE id=?").run(request.name.trim(), request.category.trim(), Number(request.private), room.id);
-      Object.assign(room, { name: request.name.trim(), category: request.category.trim(), private: Number(request.private) });
+      await changeRooms(async () => {
+        if (!rooms.includes(room) || request.private && !rooms.some(other => other.server === room.server && other.kind === room.kind && other.id !== room.id && !other.private)) throw Error("Kanal durumu değişti.");
+        return db.prepare("UPDATE rooms SET name=?,category=?,private=? WHERE id=?").run(request.name.trim(), request.category.trim(), Number(request.private), room.id);
+      });
       if (room.private) for (const user of users.values()) if ((user.room === room.id || user.voiceRoom === room.id) && !await canModerate(room.server, user.name)) {
         if (user.room === room.id) { io.sockets.sockets.get(user.id)?.leave(room.id); user.room = null; io.to(user.id).emit("closed"); }
         if (user.voiceRoom === room.id) { Object.assign(user, { voice: false, voiceRoom: null, sharing: false }); io.to(user.id).emit("voiceClosed"); }

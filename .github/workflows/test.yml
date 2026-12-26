@@ -25,6 +25,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run typecheck
       - run: npm test
         env:
           TEST_DATABASE_URL: postgresql://sesli_test:sesli_test@127.0.0.1:5432/sesli_test

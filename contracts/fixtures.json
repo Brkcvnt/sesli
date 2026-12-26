@@ -1,0 +1,27 @@
+{
+  "updates": {
+    "version": "0.4.1",
+    "assets": {
+      "windows-x64": {
+        "url": "https://github.com/Brkcvnt/sesli/releases/download/v0.4.1/Sesli-Kurulum.exe",
+        "size": 3,
+        "sha256": "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81",
+        "signature": "zYFkPg/p7AtUdoN6L/ibJ1ZuWSENW+FDl4Obs457i16Bi5plVo/Z6WKUPzokuut3xFifMpL7S/zp2An+Jt39BA=="
+      },
+      "linux-deb": {
+        "url": "https://github.com/Brkcvnt/sesli/releases/download/v0.4.1/Sesli-Linux.deb",
+        "size": 3,
+        "sha256": "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81",
+        "signature": "8aRihgBgvMtQg3zEs/joE9jfDUqzQAWglwu2hsI/RBpw0VP+LKmdKpodJfqYEpv6E3P76vdL32aVbR5YDgl2CQ=="
+      },
+      "android": {
+        "url": "https://github.com/Brkcvnt/sesli/releases/download/v0.4.1/Sesli-Android.apk",
+        "size": 3,
+        "sha256": "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81"
+      }
+    }
+  },
+  "signal": { "to": "peer", "data": { "description": { "type": "offer", "sdp": "v=0\r\n" } } },
+  "candidate": { "candidate": { "candidate": "candidate:1", "sdpMid": "0", "sdpMLineIndex": 0, "usernameFragment": null } },
+  "message": { "id": "message-id", "name": "Example", "author": "Example", "room": "lounge", "body": "Contract fixture", "time": 1700000000000 }
+}

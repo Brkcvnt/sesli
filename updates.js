@@ -1,3 +1,5 @@
+// @ts-check
+import { logError } from "./logger.js";
 import { verifyPackage } from "./signatures.js";
 const names = {
   "windows-x64": "Sesli-Kurulum.exe",
@@ -8,7 +10,9 @@ const names = {
 };
 
 export function releaseProvider(request = fetch) {
-  let pending, until = 0;
+  /** @type {Promise<import('./contracts.js').UpdateRelease> | undefined} */
+  let pending;
+  let until = 0;
   return () => {
     if (pending && Date.now() < until) return pending;
     until = Date.now() + 10 * 60000;
@@ -23,8 +27,10 @@ export function releaseProvider(request = fetch) {
       const value = JSON.parse(text);
       if (value.draft || value.prerelease || !/^v(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.test(value.tag_name))
         throw Error("Geçersiz kararlı sürüm.");
+      /** @type {Record<string, import('./contracts.js').UpdateAsset>} */
       const assets = {};
-      const signatureFile = value.assets?.find(item => item.name === "update-signatures.json");
+      const signatureFile = value.assets?.find(/** @param {{name:string}} item */ item => item.name === "update-signatures.json");
+      /** @type {Record<string,string>} */
       let signatures = {};
       if (signatureFile?.browser_download_url === `https://github.com/Brkcvnt/sesli/releases/download/${value.tag_name}/update-signatures.json`) {
         const signed = await request(signatureFile.browser_download_url, { signal: AbortSignal.timeout(8000) });
@@ -35,10 +41,11 @@ export function releaseProvider(request = fetch) {
         signatures = manifest.signatures || {};
       }
       for (const [platform, name] of Object.entries(names)) {
-        const asset = value.assets?.find(item => item.name === name);
+        const asset = value.assets?.find(/** @param {{name:string}} item */ item => item.name === name);
         const url = `https://github.com/Brkcvnt/sesli/releases/download/${value.tag_name}/${name}`;
         if (asset?.browser_download_url !== url || !/^sha256:[a-f0-9]{64}$/.test(asset.digest || "") ||
             !Number.isSafeInteger(asset.size) || asset.size < 1 || asset.size > 512 * 1024 * 1024) continue;
+        /** @type {import('./contracts.js').UpdateAsset} */
         const entry = { url, sha256: asset.digest.slice(7), size: asset.size };
         if (signatures[name]) {
           entry.signature = signatures[name];
@@ -47,7 +54,7 @@ export function releaseProvider(request = fetch) {
         assets[platform] = entry;
       }
       return { version: value.tag_name.slice(1), assets };
-    })().catch(error => { until = Date.now() + 60000; throw error; });
+    })().catch(error => { logError("updates.fetch", error); until = Date.now() + 60000; throw error; });
     return pending;
   };
 }

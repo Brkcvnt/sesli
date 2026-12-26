@@ -1,3 +1,4 @@
+import { logError } from "./logger.js";
 const events = new Set([
   "register",
   "join",
@@ -50,6 +51,7 @@ export function eventBudget(now = Date.now) {
 }
 
 const pendingEvents = new WeakMap();
+/** @param {import('socket.io').Socket} socket @param {string} event @param {(...args:any[]) => any} handler */
 export function on(socket, event, handler) {
   socket.on(event, (...args) => {
     let pending = pendingEvents.get(socket);
@@ -72,7 +74,7 @@ export function on(socket, event, handler) {
       .then(() => {
         if (socket.connected || event === "disconnect") return handler(...args);
       })
-      .catch(fail)
+      .catch(error => { logError("socket." + event, error); fail(); })
       .finally(() => pending.count--);
   });
 }

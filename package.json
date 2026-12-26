@@ -1,13 +1,14 @@
 {
   "name": "sesli",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "private": true,
   "type": "module",
   "description": "Açık kaynak sesli iletişim ve sohbet",
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
     "test": "node --test test/*.test.js",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "typecheck": "tsc -p jsconfig.json"
   },
   "license": "MIT",
   "dependencies": {
@@ -25,6 +26,9 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
-    "socket.io-client": "^4.8.1"
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "socket.io-client": "^4.8.1",
+    "typescript": "^7.1.2"
   }
 }

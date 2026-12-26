@@ -16,7 +16,7 @@
       <span class="rail-line"></span>
       <div id="servers" aria-label="Sunucular"></div>
       <button id="new-server" class="server-icon download-icon" aria-label="Sunucu oluştur" title="Sunucu oluştur">＋</button>
-      <a class="server-icon download-icon" href="/indir.html" aria-label="Uygulamayı indir">↓</a>
+      <a id="download-app" class="server-icon download-icon" href="/indir.html" title="Uygulamayı indir" aria-label="Uygulamayı indir">↓</a>
       <span id="app-version" class="rail-bottom"></span>
     </nav>
     <aside id="server-panel" class="sidebar">
@@ -168,11 +168,13 @@
     <p>Moderatör kanalları yönetebilir ve kanal mesajlarını silebilir. Sunucuyu silemez veya başka üyelere rol veremez.</p>
     <p id="roles-error" role="status"></p><div class="dialog-actions"><button class="primary">Kaydet</button><button id="close-roles" type="button" data-dialog-close>Kapat</button></div>
   </form></dialog>
-  <dialog id="profile-dialog"><form id="profile-form">
-    <h2>Profil</h2><label>Durum <select id="profile-status"><option value="online">Çevrim içi</option><option value="idle">Boşta</option><option value="dnd">Rahatsız etmeyin</option></select></label>
-    <label>Avatar <input type="file" id="profile-avatar" accept="image/png,image/jpeg,image/webp"></label>
-    <button id="remove-avatar" type="button">Avatarı kaldır</button><p id="profile-error" role="status"></p>
-    <button type="submit" class="primary">Kaydet</button><button id="close-profile" type="button" data-dialog-close>Kapat</button>
+  <dialog id="profile-dialog" class="profile-editor" aria-labelledby="profile-editor-title" aria-describedby="profile-editor-description"><form id="profile-form">
+    <header class="profile-editor-heading"><div><h2 id="profile-editor-title">Profilini düzenle</h2><p id="profile-editor-description">Arkadaşların seni böyle görür.</p></div><button id="close-profile" type="button" class="profile-editor-close" aria-label="Profil düzenleyicisini kapat" data-dialog-close>×</button></header>
+    <div class="profile-editor-preview"><div id="profile-preview" class="profile-editor-avatar" aria-label="Profil fotoğrafı önizlemesi"></div><div><strong id="profile-preview-name"></strong><span id="profile-preview-status"></span></div></div>
+    <section class="profile-editor-photo" aria-labelledby="profile-photo-title"><h3 id="profile-photo-title">Profil fotoğrafı</h3><p>PNG, JPG veya WebP · En fazla 5 MB</p><div class="profile-photo-actions"><button id="choose-avatar" type="button">Fotoğraf seç</button><button id="remove-avatar" type="button" class="profile-remove">Fotoğrafı kaldır</button></div><input type="file" id="profile-avatar" aria-label="Profil fotoğrafı seç" accept="image/png,image/jpeg,image/webp" hidden></section>
+    <div class="profile-editor-field"><label for="profile-status">Durum</label><select id="profile-status"><option value="online">Çevrim içi</option><option value="idle">Boşta</option><option value="dnd">Rahatsız etmeyin</option></select><p>Seçtiğin durum hesabındaki tüm oturumlara uygulanır.</p></div>
+    <p id="profile-error" role="status" aria-live="polite"></p>
+    <footer class="profile-editor-actions"><button type="button" data-close-dialog>Vazgeç</button><button id="save-profile" type="submit" class="primary">Kaydet</button></footer>
   </form></dialog>
   <dialog id="dm-dialog">
     <h2 id="dm-title">Özel mesaj</h2><button id="dm-close" type="button" data-dialog-close>Kapat</button>

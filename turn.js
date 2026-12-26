@@ -1,3 +1,4 @@
+import { logError } from "./logger.js";
 function validServers(value) {
   return (
     Array.isArray(value) &&
@@ -71,6 +72,7 @@ export function iceProvider(env = process.env, request = fetch) {
         throw Error("TURN hizmeti geçersiz yanıt verdi.");
       return result;
     })().catch((error) => {
+      logError("turn.fetch", error);
       if (cache.get(name) === entry) cache.delete(name);
       throw error;
     });

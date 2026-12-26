@@ -1,3 +1,4 @@
+import { logError } from "./logger.js";
 import { openDatabase, openPostgres, secretVault } from "./storage.js";
 import { randomBytes, createHash } from "node:crypto";
 import { parseCookie } from "cookie";
@@ -19,7 +20,8 @@ export const trustedOrigin = (req) => {
     `${req.secure ? "https" : "http"}://${req.headers.host}`;
   try {
     return req.headers.origin === new URL(expected).origin;
-  } catch {
+  } catch (error) {
+    logError("accounts.origin", error);
     return false;
   }
 };
@@ -100,9 +102,7 @@ export async function accounts(app, io, file) {
   const timer = setInterval(() => {
     for (const [key, s] of sessions)
       if (s.until < Date.now())
-        revoke(key).catch(() =>
-          console.error("Süresi dolan oturum silinemedi."),
-        );
+        revoke(key).catch(error => logError("accounts.revoke", error));
   }, 30000);
   timer.unref();
   io.httpServer.once("close", () => clearInterval(timer));

@@ -1,3 +1,4 @@
+import { logError } from "./logger.js";
 import { randomUUID } from "node:crypto";
 import { on } from "./limits.js";
 
@@ -220,7 +221,8 @@ export async function friends(io, db, users, publishServers, banned, remote = fa
             )
             .run(self, name, name, self);
         } else return ack({ error: "Geçersiz arkadaşlık işlemi." });
-      } catch {
+      } catch (error) {
+        logError("socket.friend", error);
         return ack({ error: "Arkadaşlık işlemi kaydedilemedi." });
       }
       await publish(self);
@@ -273,7 +275,8 @@ export async function friends(io, db, users, publishServers, banned, remote = fa
           return {};
         });
         if (result.error) return ack(result);
-      } catch {
+      } catch (error) {
+        logError("socket.inviteFriend", error);
         return ack({ error: "Davet kaydedilemedi." });
       }
       await publish(self);
@@ -309,10 +312,11 @@ export async function friends(io, db, users, publishServers, banned, remote = fa
             .prepare("DELETE FROM server_invitations WHERE id=?")
             .run(invite.id);
         });
-      } catch {
+      } catch (error) {
+        logError("socket.answerInvite", error);
         return ack({ error: "Davet yanıtı kaydedilemedi." });
       }
-      publishServers(self);
+      await publishServers(self);
       await publish(self);
       await publish(invite.sender);
       ack(request.accept ? { id: invite.server } : {});
