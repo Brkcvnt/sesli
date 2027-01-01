@@ -1,6 +1,7 @@
 export function rtcPeers({ $, node, peers, router, audioPrefs, socket, getConfig, toast, applyAudio, screenAudioFor, closePeer, refreshShare, read }) {
   function updateScreen(peer, id) {
     const sharing = !!read().state.users.find((u) => u.id === id)?.sharing;
+    if (!sharing && peer.watching) { peer.watching = false; socket.emit("watching", { to: id, enabled: false }); }
     peer.card.hidden = !sharing;
     peer.video.hidden = !sharing || !peer.watching;
     peer.watch.textContent = peer.watching ? "İzlemeyi bırak" : "Yayını izle";
@@ -44,7 +45,7 @@ export function rtcPeers({ $, node, peers, router, audioPrefs, socket, getConfig
     const card = node("section", "screen-card");
     card.hidden = true;
     const heading = node("div", "screen-heading");
-    const watch = node("button", "", "İzlemeyi bırak");
+    const watch = node("button", "", "Yayını izle");
     heading.append(node("strong", "", read().state.users.find((u) => u.id === id)?.name || "Yayın"), watch);
     card.append(heading, video);
     $("screens").append(card);
@@ -59,7 +60,7 @@ export function rtcPeers({ $, node, peers, router, audioPrefs, socket, getConfig
     volume.setAttribute("aria-label", "Yayın sesi");
     volume.oninput = () => router.update(id, "screen", { volume: Number(volume.value) / 100 });
     volumeLabel.append(volume); card.append(volumeLabel);
-    const peer = { pc, audio, video, card, watch, screenAudio, watching: true, candidates: [] };
+    const peer = { pc, audio, video, card, watch, screenAudio, watching: false, candidates: [] };
     watch.onclick = () => {
       peer.watching = !peer.watching;
       updateScreen(peer, id);

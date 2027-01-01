@@ -87,6 +87,10 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }, te
       .getByRole("button", { name: "Sekme sesiyle tekrar dene", exact: true })
       .click();
     await expect(a.locator("#voice-status")).toContainText("Sesli yayın");
+    await expect(b.getByRole("button", { name: "Yayını izle", exact: true })).toBeVisible();
+    await expect(b.locator("video")).toBeHidden();
+    expect(await b.locator("audio.screen-audio").evaluate((audio) => audio.srcObject)).toBeNull();
+    await b.getByRole("button", { name: "Yayını izle", exact: true }).click();
     expect(
       await a.evaluate(() => window.captureOptions.video.displaySurface),
     ).toBe("browser");
@@ -167,10 +171,15 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }, te
       .click();
     await expect(a.locator("#voice-status")).toContainText("Sessiz yayın");
     expect(await a.evaluate(() => window.captureOptions.audio)).toBe(false);
+    await expect(b.getByRole("button", { name: "Yayını izle", exact: true })).toBeVisible();
+    await expect(b.locator("video")).toBeHidden();
     await a.locator("#share").click();
     await b.locator("#share").click();
     await expect(b.locator("#voice-status")).toContainText("Sessiz yayın");
     expect(await b.evaluate(() => window.captureOptions.audio)).toBe(false);
+    await expect(a.getByRole("button", { name: "Yayını izle", exact: true })).toBeVisible();
+    await expect(a.locator("video")).toBeHidden();
+    await a.getByRole("button", { name: "Yayını izle", exact: true }).click();
     await expect
       .poll(() => a.locator("video").evaluate((v) => v.videoWidth))
       .toBeGreaterThan(0);
@@ -225,6 +234,7 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }, te
     await a.locator("#share").click();
     await expect(a.locator("#voice-status")).toContainText("Sesli yayın");
     expect(await a.evaluate(() => window.captureOptions.audio)).toBe(false);
+    await b.getByRole("button", { name: "Yayını izle", exact: true }).click();
     await expect.poll(energy).toBeGreaterThan(0.0001);
     await a.locator("#share").click();
     expect(await a.evaluate(() => window.nativeAudioStopped)).toBe(true);
