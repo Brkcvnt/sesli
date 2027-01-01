@@ -28,6 +28,7 @@ const $ = (id) => document.getElementById(id);
 const layout = workspaceLayout();
 const socket = io({ autoConnect: false, transports: ["websocket"] });
 document.addEventListener("click", event => event.target.closest("[data-close-dialog]")?.closest("dialog")?.close());
+if (window.sesliDesktopAudio) document.addEventListener("contextmenu", event => { if (!event.target.closest("input, textarea, [contenteditable]")) event.preventDefault(); });
 let serverId = "community";
 let me,
   room = "lounge",
@@ -655,6 +656,8 @@ function render() {
         for (const user of voiceMembers.get(channel.id) || []) {
           const member = node("div", "channel-member" + (user.muted || user.serverMuted ? " is-muted" : ""));
           member.append(avatar(user.name), personName(user.name));
+          member.onclick = event => { if (!event.target.closest(".person-name")) openPersonMenu(user.name, event); };
+          member.oncontextmenu = event => { if (!event.target.closest(".person-name")) { event.preventDefault(); openPersonMenu(user.name, event); } };
           if (user.sharing) member.append(node("span", "live-badge", "YAYINDA"));
           if (user.muted || user.serverMuted || user.serverDeafened) member.append(node("span", "muted-badge", user.serverDeafened ? "sağır" : "sessiz"));
           participants.append(member);
