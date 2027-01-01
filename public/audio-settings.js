@@ -30,7 +30,13 @@ export function audioSettings(preferences, router, currentMicrophone, noiseEnabl
   };
   for (const [id, key] of [["input-volume", "inputVolume"], ["output-volume", "outputVolume"]]) {
     $(id).value = Math.round(value[key] * 100); $(id + "-value").textContent = $(id).value + "%";
+    const paint = () => {
+      $(id).style.setProperty("--range-progress", Number($(id).value) / 2 + "%");
+      $(id).setAttribute("aria-valuetext", $(id).value + "%");
+    };
+    paint();
     $(id).oninput = event => {
+      paint();
       value[key] = Number(event.target.value) / 100; $(id + "-value").textContent = event.target.value + "%";
       if (key === "inputVolume") (currentMicrophone() || test)?.volume(value[key]); else router.refresh();
       preferences.save();

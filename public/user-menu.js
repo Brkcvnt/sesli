@@ -42,6 +42,7 @@ export function userMenu({ socket, username, state, social, preferences, applyAu
     const current = ++version, server = state().server;
     try {
       const card = await action("userCard", { name, server });
+      name = card.name || name;
       if (current !== version || state().server !== server) return;
       menu.replaceChildren();
       const heading = document.createElement("h2"); heading.id = "person-title"; heading.textContent = card.nickname || name;
@@ -91,7 +92,9 @@ export function userMenu({ socket, username, state, social, preferences, applyAu
         const sound = group(), settings = preferences.person(name), label = document.createElement("label"), slider = document.createElement("input"), output = document.createElement("output");
         label.className = "menu-volume"; label.textContent = "Kullanıcı ses seviyesi "; output.textContent = Math.round(settings.volume * 100) + "%";
         slider.type = "range"; slider.min = "0"; slider.max = "200"; slider.value = Math.round(settings.volume * 100); slider.setAttribute("aria-label", "Kullanıcı ses seviyesi");
-        slider.oninput = () => { settings.volume = Number(slider.value) / 100; output.textContent = slider.value + "%"; preferences.save(); applyAudio(); };
+        const paint = () => { output.textContent = slider.value + "%"; slider.setAttribute("aria-valuetext", slider.value + "%"); slider.style.setProperty("--range-progress", Number(slider.value) / 2 + "%"); };
+        paint();
+        slider.oninput = () => { settings.volume = Number(slider.value) / 100; paint(); preferences.save(); applyAudio(); };
         label.append(output, slider); sound.append(label);
         sound.append(check("Sustur · yalnızca bende", settings.muted, on => { settings.muted = on; preferences.save(); applyAudio(); }));
         const isolate = check("Yerel sağırlaştır", settings.deafened, on => { settings.deafened = on; preferences.save(); applyAudio(); });

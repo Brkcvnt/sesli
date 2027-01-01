@@ -30,7 +30,7 @@ export function audioRouter(preferences, onSpeaking) {
       output.srcObject = destination.stream; document.body.append(output);
       if (preferences.value.outputId && output.setSinkId) await output.setSinkId(preferences.value.outputId).catch(() => { preferences.value.outputId = ""; preferences.save(); });
     }
-    await context.resume(); await output.play();
+    await context.resume();
   }
   function refresh() {
     if (master) master.gain.value = deafened ? 0 : preferences.value.outputVolume;
@@ -61,6 +61,8 @@ export function audioRouter(preferences, onSpeaking) {
       gain.connect(master);
       sources.set(key, { name, kind, input, gain, analyser, samples: new Float32Array(512), enabled: true, volume: 1, serverMuted: false });
       refresh();
+      // Keep the gain graph attached even when autoplay waits for a user gesture.
+      await output.play();
     },
     update(id, kind, values) { const source = sources.get(id + ":" + kind); if (source) Object.assign(source, values); refresh(); },
     deafen(on) { deafened = on; refresh(); },

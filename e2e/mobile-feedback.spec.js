@@ -38,7 +38,8 @@ test("mobil paneller, kullanıcı adına dokunarak arkadaş ekleme ve Android ge
       }
     }
     await page.getByRole("button", { name: "Sunucular", exact: true }).click();
-    await page.locator("#rename").click();
+    await page.locator("#open-audio-settings").click();
+    await page.getByRole("tab", { name: "Güvenlik", exact: true }).click();
     await expect(page.locator("#account-settings")).toBeVisible();
     await page.locator("#account-password").fill("temizlenecek");
     expect(await page.evaluate(() => window.sesliBack())).toBe(true);

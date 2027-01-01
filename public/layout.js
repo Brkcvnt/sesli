@@ -8,6 +8,10 @@ export function workspaceLayout() {
     if (text) element.textContent = text;
     return element;
   };
+  for (const [id, symbol, label] of [["rename", "shield", "Hesap ve güvenlik"], ["edit-profile", "user", "Profili düzenle"], ["open-audio-settings", "settings", "Uygulama ayarları"]]) {
+    $(id).replaceChildren(icon(symbol)); $(id).setAttribute("aria-label", label); $(id).title = label;
+  }
+  $("rename").hidden = true; // Account controls remain available under Settings → Security.
   const search = document.querySelector(".chat-search");
   const searchButton = make("button", "search-toggle", "Ara");
   searchButton.type = "button"; searchButton.setAttribute("aria-label", "Mesajlarda ara");
@@ -78,6 +82,10 @@ export function workspaceLayout() {
   const noise = make("div", "settings-switch"); mirror("noise", noise, "RNNoise · Gürültü engelleme"); $("sound-settings").prepend(noise);
   const ptt = $("push-to-talk").closest("label"), pttRow = make("div", "settings-switch");
   ptt.before(pttRow); pttRow.append(ptt, $("push-key"));
+  for (const id of ["input-volume", "output-volume"]) {
+    const scale = make("div", "volume-scale"); scale.setAttribute("aria-hidden", "true");
+    scale.append(...["0%", "100%", "200%"].map(value => make("span", "", value))); $(id).after(scale);
+  }
   function refresh() {
     for (const [original, control] of mirrors) { control.value = original.value; control.checked = original.checked; control.disabled = original.disabled; }
     const connected = !$("leave-voice").hidden;
@@ -98,7 +106,13 @@ export function workspaceLayout() {
       const original = $(id); button.hidden = id === "android-route" && original.hidden;
       button.disabled = original.disabled;
       if (original.hasAttribute("aria-pressed")) button.setAttribute("aria-pressed", original.getAttribute("aria-pressed"));
-      button.title = original.textContent;
+      button.title = original.getAttribute("aria-label") || original.textContent;
+      button.setAttribute("aria-label", button.title);
+      if (id === "mute" || id === "deafen") {
+        const pressed = original.getAttribute("aria-pressed") === "true";
+        const symbol = id === "mute" ? (pressed ? "mic-off" : "microphone") : (pressed ? "headphones-off" : "headphones");
+        button.querySelector("svg").replaceWith(icon(symbol));
+      }
     }
     const rows = [...$("voice-people").querySelectorAll(".voice-person")];
     const signature = rows.map(row => row.querySelector(".person-name").textContent + row.querySelector(".avatar").innerHTML).join("|");

@@ -1,5 +1,13 @@
 # Sesli
 
+## Uygulama sahibinin yönetim paneli
+
+Bu kurulumun sahibinin mevcut hesabı `admin`. Sunucuda `SESLI_OWNER_ACCOUNT=admin` tanımlanır. Uygulama bu hesabın veritabanında zaten bulunduğunu doğrular ve `instance_owner` tablosuna tek sahip olarak sabitler. Sonradan aynı değişkeni başka adla değiştirmek sahipliği devretmez. Kayıt olan ilk hesap ve sunucu moderatörleri bu yetkiyi alamaz. Sahip hesabını panelden silmek veya yasaklamak mümkün değildir.
+
+Sol paneldeki **Yetkili modu**, hesapları arama, tüm oturumları kapatma, uygulama erişimini yasaklama/açma, hesap silme, sunucu silme, kanal mesajlarını tek tek veya topluca silme ve sunucu moderasyonu sunar. Silme ve yasaklama için hedef adını yazarak onay gerekir. Hesap sunucu sahibiyse silme durur; ortak veriler korunur. Önce ilgili sunucuyu açıkça silmek gerekir.
+
+Panel özel mesajları listelemez. Tüm isteklerde sunucuda sahiplik, oturum, Origin ve hız sınırı kontrol edilir. Panel erişiminde parola özeti, oturum anahtarı ve 2FA bilgileri döndürülmez. Yönetim işlemlerini yalnızca uygun yetkin ve gerekçen olduğunda kullan.
+
 ## 0.5.0 arayüz ve ses kontrolleri
 
 Geliştiren: **Brkcvnt** · Tasarım: **Xantheos**. Yeni logo tüm paketlerde kullanılır; künye uygulamanın **Ayarlar → Hakkında** bölümündedir.

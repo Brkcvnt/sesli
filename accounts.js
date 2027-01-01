@@ -31,6 +31,8 @@ export async function deleteAccountData(db, name, remote) {
   return db.transaction(async () => {
     // Lock the parent before checking ownership so a concurrent server creation cannot leave an orphan.
     await db.prepare("SELECT name FROM accounts WHERE name=?" + (remote ? " FOR UPDATE" : "")).get(name);
+    if (await db.prepare("SELECT 1 FROM instance_owner WHERE name=?").get(name))
+      return { error: "Uygulama sahibinin hesabı bu panelden silinemez." };
     if (await db.prepare("SELECT 1 FROM servers WHERE owner=?").get(name))
       return { error: "Önce sahibi olduğun sunucuları sil. Diğer üyelerin verilerini bu işlemle silmiyoruz." };
     const messages = await db.prepare("SELECT id,room FROM messages WHERE author=? OR name=?").all(name, name);
@@ -50,6 +52,7 @@ export async function accounts(app, io, file) {
  CREATE TABLE IF NOT EXISTS accounts(name TEXT PRIMARY KEY, password TEXT, secret TEXT, last BIGINT DEFAULT -1);
  CREATE TABLE IF NOT EXISTS recovery_codes(name TEXT NOT NULL REFERENCES accounts(name) ON DELETE CASCADE,salt TEXT NOT NULL,hash TEXT NOT NULL,PRIMARY KEY(name,hash));
  CREATE TABLE IF NOT EXISTS admins(name TEXT PRIMARY KEY REFERENCES accounts(name) ON DELETE CASCADE);
+ CREATE TABLE IF NOT EXISTS instance_owner(slot INTEGER PRIMARY KEY CHECK(slot=1),name TEXT NOT NULL UNIQUE REFERENCES accounts(name) ON DELETE RESTRICT);
  CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,name TEXT UNIQUE);
  `);
   if ((await db.columns("accounts")).includes("recovery"))
@@ -58,6 +61,8 @@ export async function accounts(app, io, file) {
     if (!(await db.columns("accounts")).includes(column)) await db.exec(`ALTER TABLE accounts ADD COLUMN ${column} BIGINT NOT NULL DEFAULT 0`);
   for (const column of ["upload_day", "upload_bytes"])
     if (!(await db.columns("accounts")).includes(column)) await db.exec(`ALTER TABLE accounts ADD COLUMN ${column} BIGINT NOT NULL DEFAULT 0`);
+  if (!(await db.columns("accounts")).includes("suspended")) await db.exec("ALTER TABLE accounts ADD COLUMN suspended BIGINT NOT NULL DEFAULT 0");
+  const suspended = new Set((await db.prepare("SELECT name FROM accounts WHERE suspended=1").all()).map(row => row.name));
   await db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS account_name_nocase ON accounts(lower(name));
     CREATE TABLE IF NOT EXISTS sessions(
       key TEXT PRIMARY KEY, name TEXT NOT NULL REFERENCES accounts(name) ON DELETE CASCADE,
@@ -106,6 +111,10 @@ export async function accounts(app, io, file) {
       if (s.until < Date.now())
         revoke(key).catch(error => logError("accounts.revoke", error));
   }, 30000);
+  app.locals.revokeAccount = async (name, banned = false) => {
+    if (banned) suspended.add(name); else suspended.delete(name);
+    for (const [key, session] of sessions) if (session.name === name) await revoke(key);
+  };
   timer.unref();
   io.httpServer.once("close", () => clearInterval(timer));
   const cookieOptions = (req) => ({
@@ -116,7 +125,7 @@ export async function accounts(app, io, file) {
   });
   app.locals.identity = (req) => {
     const session = sessions.get(token(req));
-    return session?.until > Date.now() ? session.name : null;
+    return session?.until > Date.now() && !suspended.has(session.name) ? session.name : null;
   };
   app.use(
     helmet({
@@ -188,6 +197,7 @@ export async function accounts(app, io, file) {
         "Ad 3–24 harf, rakam, _ veya - içermeli. Parola boş olmamalı ve en fazla 128 karakter olmalı.",
       );
     const account = await read();
+    if (suspended.has(user) || account?.suspended) return fail();
     if (action === "signup" && !active) {
       if (password.length < 6)
         return fail("Yeni parola 6–128 karakter olmalı.");
@@ -322,6 +332,7 @@ export async function accounts(app, io, file) {
     await revoke(key);
     const raw = randomBytes(32).toString("hex");
     const canonicalName = (await read()).name;
+    if (suspended.has(canonicalName)) return fail();
     await save(digest(raw), {
       name: canonicalName,
       created: Date.now(),
@@ -337,7 +348,7 @@ export async function accounts(app, io, file) {
     const key = token(socket.request),
       session = sessions.get(key);
     if (!trustedOrigin(socket.request)) return done(new Error("Origin"));
-    if (!session || session.until <= Date.now())
+    if (!session || session.until <= Date.now() || suspended.has(session.name))
       return done(new Error("Giriş gerekli"));
     socket.data = { key, name: session.name };
     done();

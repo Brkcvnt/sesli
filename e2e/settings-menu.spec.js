@@ -110,7 +110,8 @@ test("küçük ayarlar menüsü, hesap sekmesi ve parola değiştirme", async ({
   await page.locator("#close-audio-settings").click();
   await expect(page.locator("#account-password")).toHaveValue("");
   await expect(page.locator("#next-password")).toHaveValue("");
-  await page.locator("#rename").click();
+  await page.locator("#open-audio-settings").click();
+  await page.getByRole("tab", { name: "Güvenlik", exact: true }).click();
   await expect(page.locator("#account-settings")).toBeVisible();
   await expect(page.locator("#account-tab")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#sound-tab")).toHaveAttribute("aria-selected", "false");
@@ -123,7 +124,8 @@ test("küçük ayarlar menüsü, hesap sekmesi ve parola değiştirme", async ({
   await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Parolayı değiştir", exact: true }).click()]);
   await expect(page.locator("#connection")).toHaveText("Çevrimiçi");
   await page.getByRole("button", { name: "Sunucular", exact: true }).click();
-  await page.locator("#rename").click();
+  await page.locator("#open-audio-settings").click();
+  await page.getByRole("tab", { name: "Güvenlik", exact: true }).click();
   await page.getByRole("button", { name: "Çıkış yap", exact: true }).click();
   await page.locator("#name-input").fill(name);
   await page.locator("#account-password").fill("654321");

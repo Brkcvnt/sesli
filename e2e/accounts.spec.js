@@ -29,7 +29,8 @@ test("Burak ve Mert aynı tarayıcıda ayrı sunucu ve ayarlarla açılır", asy
       await expect(page.locator("#server-name")).toHaveText(name);
     }
     async function logout() {
-      await page.locator("#rename").click();
+      await page.locator("#open-audio-settings").click();
+      await page.getByRole("tab", { name: "Güvenlik", exact: true }).click();
       await page
         .getByRole("button", { name: "Çıkış yap", exact: true })
         .click();

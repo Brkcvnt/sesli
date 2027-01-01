@@ -53,9 +53,9 @@ test("yerleşim: renkler, sekmeler, taşma, mobil çekmece ve azaltılmış hare
   await expect(page.locator(".call-dock")).toBeVisible();
   await page.getByRole("button", { name: "Sohbet", exact: true }).click();
   await expect(page.locator(".call-dock")).toBeVisible();
-  await page.locator(".call-controls").getByRole("button", { name: "Mikrofon", exact: true }).click();
+  await page.locator(".call-controls").getByRole("button", { name: "Mikrofonu kapat", exact: true }).click();
   await expect(page.locator("#mute")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".call-controls").getByRole("button", { name: "Mikrofon", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".call-controls").getByRole("button", { name: "Mikrofonu aç", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: info.outputPath("mobile-bottom-sheet.png"), animations: "disabled" });
   await page.locator(".call-controls").getByRole("button", { name: "Ayrıl", exact: true }).click();
@@ -130,4 +130,35 @@ test("geçmiş yüklenirken iskelet ve bağlantı durum şeridi", async ({ page 
   await expect(page.locator(".reconnect-strip")).toBeVisible();
   await page.evaluate(() => { document.getElementById("connection").textContent = "Çevrimiçi"; });
   await expect(page.locator(".reconnect-strip")).not.toBeVisible();
+});
+
+test("ses kaydırıcıları, mikrofon göstergesi ve bildirim satırı hizalanır", async ({ page, context }, info) => {
+  await context.grantPermissions(["microphone"]);
+  await signup(page, "AyarDuzeni"); await page.locator("#open-audio-settings").click();
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 }); await page.locator("#sound-tab").click();
+    for (const id of ["input-volume", "output-volume"]) {
+      for (const value of [0, 100, 200]) {
+        await page.locator("#" + id).fill(String(value));
+        await expect(page.locator("#" + id + "-value")).toHaveText(value + "%");
+        await expect(page.locator("#" + id)).toHaveAttribute("aria-valuetext", value + "%");
+        expect(await page.locator("#" + id).evaluate(input => input.style.getPropertyValue("--range-progress"))).toBe(value / 2 + "%");
+      }
+    }
+    expect(await page.locator("#microphone-meter").evaluate(meter => meter.getBoundingClientRect().height)).toBe(12);
+    expect(await page.locator("#audio-dialog").evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth)).toBe(true);
+    if (width === 1280) {
+      await page.locator("#test-microphone").click();
+      await expect.poll(() => page.locator("#microphone-meter").evaluate(meter => meter.value)).toBeGreaterThan(0);
+      await page.screenshot({ path: info.outputPath("sound-settings-desktop.png"), animations: "disabled" });
+      await page.locator("#test-microphone").click();
+    }
+    await page.locator("#profile-tab").click();
+    expect(await page.locator("#mention-notifications").evaluate(input => {
+      const label = input.closest("label"), text = document.createRange(); text.selectNodeContents(label.lastChild);
+      const a = input.getBoundingClientRect(), b = text.getBoundingClientRect();
+      return b.left - a.right < 20 && b.left >= a.right && a.top < b.bottom && a.bottom > b.top;
+    })).toBe(true);
+    await page.screenshot({ path: info.outputPath("profile-settings-" + width + ".png"), animations: "disabled" });
+  }
 });

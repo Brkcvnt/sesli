@@ -20,8 +20,10 @@ import { directMessages } from "./direct-messages.js";
 import { messageIndicators } from "./message-indicators.js";
 import { icon } from "./icons.js";
 import { workspaceLayout } from "./layout.js";
+import { adminPanel } from "./admin-panel.js";
 import "./updates.js";
 const username = await authenticate();
+adminPanel();
 const $ = (id) => document.getElementById(id);
 const layout = workspaceLayout();
 const socket = io({ autoConnect: false, transports: ["websocket"] });
@@ -64,7 +66,8 @@ function applyAudio() {
   router.deafen(deafened || self?.serverDeafened);
   for (const [id, peer] of peers) {
     const user = state.users.find(user => user.id === id);
-    router.update(id, "voice", { serverMuted: !!user?.serverMuted });
+    router.update(id, "voice", { ...(user ? { name: user.name } : {}), serverMuted: !!user?.serverMuted });
+    if (user) router.update(id, "screen", { name: user.name });
     const track = audioPrefs.person(user?.name || "").deafened || self?.serverMuted || self?.serverDeafened ? null : stream?.getAudioTracks()[0] || null;
     if (peer.micSender && peer.micSender.track !== track) peer.micSender.replaceTrack(track).catch(() => {});
     const screenTrack = screenAudioFor(id);
@@ -807,8 +810,8 @@ function stopVoice(notify = true) {
   muted = false;
   announcedMute = undefined;
   deafened = false;
-  $("mute").textContent = "Mikrofonu kapat";
-  $("deafen").textContent = "Sesi kapat";
+  mediaButton("mute", false);
+  mediaButton("deafen", false);
   voiceControls(false);
   $("join-voice").disabled = false;
   $("voice-status").textContent = "";
@@ -882,15 +885,21 @@ $("mute").onclick = () => {
   muted = !muted;
   applyAudio();
   // applyAudio announces the effective manual / push-to-talk state.
-  $("mute").textContent = muted ? "Mikrofonu aç" : "Mikrofonu kapat";
-  $("mute").setAttribute("aria-pressed", String(muted));
+  mediaButton("mute", muted);
 };
 $("deafen").onclick = () => {
   deafened = !deafened;
   applyAudio();
-  $("deafen").textContent = deafened ? "Sesi aç" : "Sesi kapat";
-  $("deafen").setAttribute("aria-pressed", String(deafened));
+  mediaButton("deafen", deafened);
 };
+function mediaButton(id, pressed) {
+  const label = id === "mute" ? (pressed ? "Mikrofonu aç" : "Mikrofonu kapat") : (pressed ? "Sesi aç" : "Sesi kapat");
+  const button = $(id);
+  button.replaceChildren(icon(id === "mute" ? (pressed ? "mic-off" : "microphone") : (pressed ? "headphones-off" : "headphones")));
+  button.setAttribute("aria-label", label); button.title = label + (id === "mute" ? " · Ctrl+M" : "");
+  button.setAttribute("aria-pressed", String(pressed));
+}
+mediaButton("mute", false); mediaButton("deafen", false);
 document.addEventListener("click", () =>
   peers.forEach((p) => {
     if (p.audio.paused && p.audio.srcObject) p.audio.play().catch(() => {});

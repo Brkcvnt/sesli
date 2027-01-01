@@ -10,6 +10,7 @@ import { servers } from "./servers.js";
 import { messages } from "./messages.js";
 import { voice } from "./voice.js";
 import { roomChanges } from "./rooms.js";
+import { administration } from "./administration.js";
 process.env.PUBLIC_URL ||= process.env.RENDER_EXTERNAL_URL || "";
 import express from "express";
 import { createServer } from "node:http";
@@ -233,6 +234,7 @@ export async function createApp(
   moderationTools = await moderation(io, db, users, { rooms, changeRooms, publish, publishServers, canManage, canModerate });
   const social = await friends(io, db, users, publishServers, moderationTools.banned, /^postgres(?:ql)?:\/\//.test(file));
   const context = { io, db, users, rooms, defaults, canManage, canModerate, isMember, publishServers, snapshot, serverList, publish, social, moderationTools, changeRooms, lockAuthor, profile, settings };
+  await administration(app, file, context);
   registerUploads(app, file, context);
   settingsEvents(context);
   servers(context);
