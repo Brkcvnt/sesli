@@ -67,7 +67,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visibl
 .room.voice-connected, .room.voice-connected .room-symbol { color: #58c58b; }
 .channel-members { padding: 2px 7px 7px 30px; }
 .channel-members:empty { display: none; }
-.channel-member { display: flex; align-items: center; gap: 8px; padding: 5px 3px; font-size: 12px; color: #c1c1cc; min-width: 0; }
+.channel-member { cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 5px 3px; font-size: 12px; color: #c1c1cc; min-width: 0; }
 .channel-member .avatar { width: 24px; height: 24px; font-size: 9px; }
 .channel-member-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .channel-member.is-muted { color: #8f8f9d; }
