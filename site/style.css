@@ -451,6 +451,7 @@ svg.icon {
 }
 .hero-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 13px;
   font-size: 9px;
@@ -466,6 +467,19 @@ svg.icon {
 .hero-meta a:hover {
   color: var(--cyan);
 }
+body.policy {
+  overflow: auto;
+  padding: clamp(24px, 6vw, 72px) 20px;
+  font-size: 16px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.policy main, .policy footer { max-width: 70ch; margin: auto; }
+.policy h1 { font: 700 clamp(28px, 6vw, 42px)/1.2 Space, sans-serif; }
+.policy h2 { margin-top: 1.6em; font-size: 1.25em; }
+.policy p { margin-top: 1em; }
+.policy a { color: var(--cyan); text-decoration: underline; text-underline-offset: 3px; }
+.policy footer { margin-top: 2em; padding: 1em 0 2em; border-top: 1px solid var(--line); }
 .sound-scene {
   position: relative;
   min-width: 0;

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sesli · Code signing policy</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="favicon.ico">
+</head>
+<body class="policy">
+<main>
+  <h1 lang="en">Code signing policy</h1>
+  <p>Sesli’nin yayımlanan Windows uygulaması ve kurucusunda şu an Authenticode imzası yoktur. <a href="https://signpath.org/">SignPath Foundation</a> üzerinden ücretsiz imzalama için hazırlık yapıyoruz. Henüz bu hizmetten sertifika almadık.</p>
+  <h2>Kaynak ve sorumluluklar</h2>
+  <p><a href="https://github.com/Brkcvnt/sesli">Sesli</a> MIT lisanslı, açık kaynaklı bir iletişim uygulamasıdır. Proje sorumlusu <a href="https://github.com/Brkcvnt">Brkcvnt</a> kodu yönetir, dış katkıları inceler ve sürümleri yayımlar. İmzalama etkinleştirildiğinde imza taleplerini tek tek inceleyip onaylama sorumluluğu da Brkcvnt’ye ait olacaktır.</p>
+  <h2>Windows için planlanan süreç</h2>
+  <p>Yalnızca gözden geçirilmiş Sesli kaynaklarından <a href="https://github.com/Brkcvnt/sesli/actions">GitHub Actions</a> üzerinde derlenen resmî uygulama ve kurucu imzaya gönderilecektir. İmzalama yetkisi için çok faktörlü doğrulama ve her istek için manuel onay gerekecektir. Üçüncü taraf kütüphaneleri Sesli adına imzalanmayacaktır.</p>
+  <p>Başvuru kabul edilir ve imzalama başlarsa imzalı sürümlerde şu sağlayıcı bilgisi yer alacaktır<span lang="en"> — Free code signing provided by <a href="https://signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>.</span></p>
+  <h2>Bugünkü güncelleme kontrolleri</h2>
+  <p>Windows ve Debian uygulama içi güncellemelerinde sürüm, dosya adı, boyut ve SHA-256 özeti ayrı bir Ed25519 imzasıyla doğrulanır. Bu kontrol Windows yayıncı sertifikası sağlamaz. Android APK, Android imza anahtarıyla imzalanır. Flatpak güncellemelerinde GPG imzalı depo kullanılır.</p>
+  <p><a href="gizlilik.html">Privacy policy · Gizlilik politikası</a> uygulamanın ağ bağlantılarını, işlediği verileri ve üçüncü taraf hizmetlerini açıklar.</p>
+</main>
+<footer><a href="./">Sesli’ye dön</a> · <a href="./#indir">İndirmeler</a></footer>
+</body>
+</html>

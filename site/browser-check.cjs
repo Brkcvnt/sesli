@@ -368,6 +368,21 @@ const { chromium } = require(process.env.SITE_PLAYWRIGHT || "@playwright/test");
       await page.locator(".download-credits").innerText(),
       /Xantheos/,
     );
+    for (const path of ["gizlilik.html", "code-signing.html"]) {
+      for (const section of ["#giris", "#indir"]) {
+        assert.equal(await page.locator(`${section} a[href="${path}"]`).count(), 1);
+      }
+    }
+    for (const width of [320, 1280]) {
+      await page.setViewportSize({ width, height: 680 });
+      await page.goto(url + "/code-signing.html");
+      await page.getByRole("link", { name: /Privacy policy/ }).click();
+      assert.ok(await page.getByText("Burak Çavunt", { exact: true }).isVisible());
+      assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+      await page.getByRole("link", { name: "Code signing policy" }).click();
+      assert.ok(await page.getByRole("heading", { name: "Code signing policy" }).isVisible());
+      assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+    }
     assert.deepEqual(errors, []);
     console.log(
       "PASS: vertical/horizontal wheel, keyboard, arrows, drag, native touch/swipe, nested mobile cards, hash/history, release history, offline API fallback, notes, dialogs, reduced motion and 24 responsive scene layouts.",
