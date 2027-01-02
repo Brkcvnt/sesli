@@ -52,7 +52,10 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }, te
             const output = context.createMediaStreamDestination();
             oscillator.connect(gain).connect(output);
             oscillator.start();
-            capture.addTrack(output.stream.getAudioTracks()[0]);
+            const audio = output.stream.getAudioTracks()[0];
+            const audioSettings = audio.getSettings.bind(audio);
+            audio.getSettings = () => ({ ...audioSettings(), restrictOwnAudio: window.ownAudio === true });
+            capture.addTrack(audio);
             window.captureContext = context;
           }
           window.captureTracks = capture.getTracks();
@@ -197,6 +200,26 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }, te
       .toBeGreaterThan(0);
     await b.locator("#share").click();
     if (await b.locator("#share-dialog").isVisible()) await b.locator("#start-share").click();
+    await a.evaluate(() => {
+      window.captureFailure = null;
+      window.sesliDesktopAudio = false;
+      window.sesliDesktopAudioIsolated = false;
+      window.captureSurface = "monitor";
+      navigator.mediaDevices.getSupportedConstraints = () => ({ restrictOwnAudio: true });
+    });
+    await a.locator("#share").click();
+    await a.locator("#share-audio").check();
+    await a.locator("#start-share").click();
+    await expect(a.locator("#voice-status")).toContainText("Sessiz yayın");
+    expect(await a.evaluate(() => window.captureOptions.systemAudio)).toBe("include");
+    expect(await a.evaluate(() => window.captureTracks.find(track => track.kind === "audio").readyState)).toBe("ended");
+    await a.locator("#share").click();
+    await a.evaluate(() => window.ownAudio = true);
+    await a.locator("#share").click();
+    await a.locator("#start-share").click();
+    await expect(a.locator("#voice-status")).toContainText("Sesli yayın");
+    await expect(b.locator("video")).toBeHidden();
+    await a.locator("#share").click();
     await a.evaluate(() => {
       window.captureFailure = null;
       window.sesliDesktopAudio = true;

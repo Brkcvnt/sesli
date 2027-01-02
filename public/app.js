@@ -969,7 +969,7 @@ async function shareScreen(preferTab = false) {
         frameRate: { ideal: Number($("fps").value), max: Number($("fps").value) },
       },
       audio: withAudio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, restrictOwnAudio: true } : false,
-      systemAudio: "exclude",
+      systemAudio: withAudio && !preferTab && !isolatedDesktopAudio() && navigator.mediaDevices.getSupportedConstraints?.().restrictOwnAudio === true ? "include" : "exclude",
       windowAudio: "window",
       selfBrowserSurface: "exclude",
     });
@@ -989,7 +989,17 @@ async function shareScreen(preferTab = false) {
       nativeDisplayAudio = captured;
       displayAudio = captured.stream.getAudioTracks()[0];
       captured.onerror = (error) => { if (nativeDisplayAudio === captured) { endShare(); toast(error.message); } };
-    } else displayAudio = withAudio ? media.getAudioTracks()[0] : null;
+    } else {
+      let audio = withAudio ? media.getAudioTracks()[0] : null;
+      if (audio && track.getSettings().displaySurface === "monitor" && !window.sesliAndroidScreen) {
+        try {
+          await audio.applyConstraints({ restrictOwnAudio: { exact: true } });
+          if (audio.getSettings().restrictOwnAudio !== true) throw Error("Görüşme sesi ayrılamadı.");
+        } catch { audio.stop(); audio = null; }
+      }
+      if (version !== generation || display !== track) { media.getTracks().forEach(track => track.stop()); return; }
+      displayAudio = audio;
+    }
     media.getAudioTracks().filter((t) => t !== displayAudio).forEach((t) => t.stop());
     $("share-audio").disabled = true;
     track.onended = endShare;
