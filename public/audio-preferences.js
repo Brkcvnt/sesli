@@ -50,7 +50,7 @@ export function audioRouter(preferences, onSpeaking) {
     }
   }, 100);
   return {
-    async attach(id, name, stream, kind) {
+    async attach(id, name, stream, kind, enabled = true) {
       await ready();
       const key = id + ":" + kind, previous = sources.get(key);
       if (previous) { previous.input.disconnect(); previous.gain.disconnect(); previous.analyser?.disconnect(); }
@@ -59,7 +59,7 @@ export function audioRouter(preferences, onSpeaking) {
       if (kind === "voice") { analyser = context.createAnalyser(); analyser.fftSize = 512; input.connect(analyser).connect(gain); }
       else input.connect(gain);
       gain.connect(master);
-      sources.set(key, { name, kind, input, gain, analyser, samples: new Float32Array(512), enabled: true, volume: 1, serverMuted: false });
+      sources.set(key, { name, kind, input, gain, analyser, samples: new Float32Array(512), enabled, volume: 1, serverMuted: false });
       refresh();
       // Keep the gain graph attached even when autoplay waits for a user gesture.
       await output.play();

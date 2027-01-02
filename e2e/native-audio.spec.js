@@ -1,5 +1,23 @@
 import { test, expect } from "@playwright/test";
 
+test("yalıtılmış sistem sesi eski güvensiz istemcide açılmaz; doğrulanmış 0.5.7 korunur", async ({ page }) => {
+  await page.goto("/gizlilik.html");
+  const supported = await page.evaluate(async () => {
+    const { isolatedDesktopAudio } = await import("/native-audio.js");
+    window.chrome ??= {}; window.chrome.webview = {};
+    window.sesliDesktopAudio = true;
+    window.sesliClient = { platform: "windows-x64", version: "0.5.6" };
+    const old = isolatedDesktopAudio();
+    window.sesliClient.version = "0.5.7";
+    const verified = isolatedDesktopAudio();
+    window.sesliClient.version = "0.5.8";
+    const unknown = isolatedDesktopAudio();
+    window.sesliDesktopAudioIsolated = true;
+    return { old, verified, unknown, capability: isolatedDesktopAudio() };
+  });
+  expect(supported).toEqual({ old: false, verified: true, unknown: false, capability: true });
+});
+
 test("paylaşılan sistem sesi tamponu kopyalanır, onaylanır ve bırakılır", async ({ page }) => {
   await page.goto("/");
   await page.locator("body").click({ position: { x: 1, y: 1 } });
@@ -9,6 +27,7 @@ test("paylaşılan sistem sesi tamponu kopyalanır, onaylanır ve bırakılır",
     let timer, position = 0, sequence = 0, pending = false, buffer, id;
     let consumed = 0, released = 0, stopped = 0, sharedRequested = false;
     window.sesliDesktopAudio = true;
+    window.sesliDesktopAudioIsolated = true;
     window.chrome ??= {};
     window.chrome.webview = {
       addEventListener(type, handler) { listeners.set(type, handler); },
@@ -58,3 +77,4 @@ test("paylaşılan sistem sesi tamponu kopyalanır, onaylanır ve bırakılır",
   expect(result.consumed).toBeGreaterThan(2);
   expect(result).toMatchObject({ released: 1, stopped: 1, sharedRequested: true, listeners: 0 });
 });
+

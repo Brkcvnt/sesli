@@ -49,6 +49,8 @@ test("iki katılımcı mesajlaşır ve gerçek WebRTC bağlantısı kurar", asyn
     )
     .toBe(true);
   await a.locator("#share").click();
+  await a.locator("#start-share").click();
+  await b.getByRole("button", { name: "Yayını izle", exact: true }).click();
   await expect(b.locator("#rooms .live-badge")).toHaveText("YAYINDA");
   await expect
     .poll(() =>

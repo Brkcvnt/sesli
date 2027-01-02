@@ -91,8 +91,6 @@
           <button id="leave-voice" class="danger" hidden>Ayrıl</button>
         </div>
         <button id="android-route" class="audio-route" hidden>Hoparlör / ses çıkışı</button>
-        <label class="share-sound"><input id="share-audio" type="checkbox"> Ekran sesini de paylaş</label>
-        <p id="share-audio-note" class="share-hint">Ses için paylaşım penceresindeki ses paylaşımını da aç.</p>
         <details class="audio-settings">
           <summary>Ses ve yayın ayarları</summary>
           <label>Yayın kalitesi <select id="quality" aria-label="Yayın kalitesi"><option value="720">720p</option><option value="1080">1080p</option></select></label>
@@ -193,6 +191,13 @@
       <p id="server-error" role="status"></p>
       <div class="dialog-actions"><button type="button" id="cancel-server" data-dialog-close>Vazgeç</button><button class="primary">Oluştur</button></div>
     </form>
+  </dialog>
+  <dialog id="share-dialog" aria-labelledby="share-title">
+    <h2 id="share-title">Ekran paylaş</h2>
+    <p>Pencere veya sekme seçtiğinde yalnızca seçtiğin kaynağın sesi paylaşılır.</p>
+    <label class="share-sound"><input id="share-audio" type="checkbox"> Ekran sesini de paylaş</label>
+    <p id="share-audio-note" class="share-hint">Seçim penceresinde ses paylaşımına da izin ver. Desteklenmeyen kaynaklar sessiz paylaşılır; diğer uygulamaların sesine geçilmez.</p>
+    <div class="dialog-actions"><button type="button" data-close-dialog>Vazgeç</button><button id="start-share" class="primary" type="button">Kaynak seç ve paylaş</button></div>
   </dialog>
   <div id="toast" role="status"></div>
   <script src="/socket.io/socket.io.js"></script>

@@ -1,6 +1,5 @@
 import { test as base, expect } from "@playwright/test";
 import { createApp } from "../server.js";
-
 const test = base.extend({
   baseURL: async ({}, use) => {
     const app = await createApp(":memory:");
@@ -66,7 +65,6 @@ test("yerleşim: renkler, sekmeler, taşma, mobil çekmece ve azaltılmış hare
   expect(await page.locator(".message").evaluate(row => getComputedStyle(row).animationName)).toBe("none");
   expect(errors).toEqual([]);
 });
-
 test("profil popover arka planı kilitlemez ve yayın sahnesi mobilde erişilir", async ({ page, browser, baseURL }, info) => {
   const other = await browser.newContext(), peer = await other.newPage();
   try {
@@ -83,7 +81,7 @@ test("profil popover arka planı kilitlemez ve yayın sahnesi mobilde erişilir"
     await page.screenshot({ path: info.outputPath("profile-popover.png"), animations: "disabled" });
     await page.keyboard.press("Escape"); await expect(page.locator("#person-dialog")).not.toBeVisible();
     await page.evaluate(() => {
-      const card = document.createElement("section"); card.className = "screen-card";
+      const card = document.createElement("section"); card.className = "screen-card watching";
       const heading = document.createElement("strong"); heading.textContent = "Örnek yayın sahnesi";
       const video = document.createElement("video"); video.style.aspectRatio = "16 / 9"; card.append(heading, video);
       document.getElementById("screens").append(card);
@@ -102,7 +100,6 @@ test("profil popover arka planı kilitlemez ve yayın sahnesi mobilde erişilir"
     await expect(page.locator("#conversation-panel .share-stage")).toBeVisible();
   } finally { await other.close(); }
 });
-
 test("geçmiş yüklenirken iskelet ve bağlantı durum şeridi", async ({ page }) => {
   await page.route("**/socket.io/socket.io.js", async route => {
     const response = await route.fetch();
@@ -131,7 +128,6 @@ test("geçmiş yüklenirken iskelet ve bağlantı durum şeridi", async ({ page 
   await page.evaluate(() => { document.getElementById("connection").textContent = "Çevrimiçi"; });
   await expect(page.locator(".reconnect-strip")).not.toBeVisible();
 });
-
 test("ses kaydırıcıları, mikrofon göstergesi ve bildirim satırı hizalanır", async ({ page, context }, info) => {
   await context.grantPermissions(["microphone"]);
   await signup(page, "AyarDuzeni"); await page.locator("#open-audio-settings").click();

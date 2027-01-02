@@ -1,6 +1,12 @@
+export function isolatedDesktopAudio() {
+  // v0.5.7 already excludes the Sesli process tree but predates the capability flag.
+  const client = window.sesliClient;
+  return !!window.chrome?.webview && (window.sesliDesktopAudioIsolated === true ||
+    (window.sesliDesktopAudio === true && ["windows-x64", "windows-arm64"].includes(client?.platform) && client.version === "0.5.7"));
+}
 export async function startSystemAudio(signal) {
   const bridge = window.chrome?.webview;
-  if (!window.sesliDesktopAudio || !bridge) throw Error("Yerel sistem sesi yalnızca Windows uygulamasında kullanılabilir.");
+  if (!isolatedDesktopAudio()) throw Error("Görüşme sesini dışarıda bırakan ses paylaşımı için Windows uygulamasını güncelle.");
   const id = crypto.randomUUID();
   const context = new AudioContext({ sampleRate: 48000 });
   let node, destination, onMessage, onSharedBuffer, sharedBuffer, onAbort, started = false, stopped = false;

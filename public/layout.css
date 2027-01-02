@@ -228,3 +228,8 @@ button svg, button img, .compose-icon::before { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.share-stage.share-invitations { flex: 0 0 auto; min-height: 0; max-height: 180px; }
+.share-stage .screen-card:not(.watching):not(#local-screen) > label { display: none; }
+#share-dialog { width: min(440px, calc(100vw - 32px)); }
+#share-dialog .share-sound { display: flex; align-items: center; gap: 12px; min-height: 44px; }

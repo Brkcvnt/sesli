@@ -78,7 +78,7 @@ export function workspaceLayout() {
     mirrors.push([original, control]); parent.append(label, control); return control;
   }
   mirror("quality", screenSettings, "Çözünürlük"); mirror("fps", screenSettings, "Kare hızı");
-  mirror("share-audio", screenSettings, "Ekran sesini de paylaş");
+  screenSettings.append(make("p", "muted-text", "Ses paylaşımını Ekran paylaş penceresinden seçebilirsin."));
   const noise = make("div", "settings-switch"); mirror("noise", noise, "RNNoise · Gürültü engelleme"); $("sound-settings").prepend(noise);
   const ptt = $("push-to-talk").closest("label"), pttRow = make("div", "settings-switch");
   ptt.before(pttRow); pttRow.append(ptt, $("push-key"));
@@ -89,14 +89,16 @@ export function workspaceLayout() {
   function refresh() {
     for (const [original, control] of mirrors) { control.value = original.value; control.checked = original.checked; control.disabled = original.disabled; }
     const connected = !$("leave-voice").hidden;
-    const sharing = [...$("screens").children].some(card => !card.hidden);
+    const sharing = [...$("screens").children].some(card => !card.hidden && (card.id === "local-screen" || card.classList.contains("watching")));
     if (sharing && !hadSharing) focused = true;
     hadSharing = sharing;
     const mobileVoice = matchMedia("(max-width: 760px)").matches && shell.dataset.mobilePane === "voice";
     if (mobileVoice && stage.parentElement !== $("voice-panel")) $("voice-panel").prepend(stage);
     else if (!mobileVoice && stage.parentElement !== $("conversation-panel")) document.querySelector(".topbar").after(stage);
     shell.classList.toggle("voice-connected", connected); shell.classList.toggle("stage-view", sharing && focused);
-    stage.hidden = !sharing || !focused; dock.hidden = !connected;
+    const available = [...$("screens").children].some(card => !card.hidden);
+    stage.classList.toggle("share-invitations", !sharing);
+    stage.hidden = !available || (sharing && !focused); dock.hidden = !connected;
     focus.hidden = !sharing; focus.textContent = focused ? "Sohbete dön" : "Yayına dön"; focus.setAttribute("aria-expanded", String(sharing && focused));
     count.textContent = $("member-count").textContent + " kişi";
     title.textContent = $("voice-title").textContent;

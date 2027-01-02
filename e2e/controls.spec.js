@@ -34,13 +34,14 @@ test("profil kaydırıcısı gerçek çıkış sesini değiştirir ve otomatik o
     window.closeGainTest = () => { router.close(); oscillator.stop(); context.close(); };
   });
   const energy = () => page.evaluate(() => window.energy());
-  const initial = await energy(); expect(initial).toBeGreaterThan(0.03);
+  const initial = 0.1 / Math.SQRT2;
+  await expect.poll(energy).toBeCloseTo(initial, 2);
   const slider = page.getByLabel("Kullanıcı ses seviyesi", { exact: true });
   await slider.focus(); await slider.press("Home"); expect(await energy()).toBeLessThan(0.001);
-  await slider.press("End"); expect(await energy() / initial).toBeCloseTo(2, 1);
+  await slider.press("End"); await expect.poll(async () => await energy() / initial).toBeCloseTo(2, 1);
   await slider.press("Home");
   for (let i = 0; i < 50; i++) await slider.press("ArrowRight");
-  expect(await energy() / initial).toBeCloseTo(0.5, 1);
+  await expect.poll(async () => await energy() / initial).toBeCloseTo(0.5, 1);
   await expect(slider).toHaveAttribute("aria-valuetext", "50%");
   await page.getByLabel("Sustur · yalnızca bende", { exact: true }).check();
   expect(await energy()).toBeLessThan(0.001);

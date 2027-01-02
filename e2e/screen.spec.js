@@ -1,6 +1,5 @@
 import { test, expect } from "@playwright/test";
 import { createApp } from "../server.js";
-
 test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }, testInfo) => {
   const { server, io } = await createApp(":memory:");
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -16,13 +15,17 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }, te
     ]) {
       await page.addInitScript(() => {
         const Peer = window.RTCPeerConnection;
+        window.sesliDesktopAudio = true;
+        window.sesliDesktopAudioIsolated = true;
+        window.chrome ??= {};
+        window.chrome.webview = { addEventListener() {}, removeEventListener() {}, postMessage() { throw Error("Pencere paylaşımı sistem sesini başlatmamalı."); } };
         window.testPeers = [];
         window.RTCPeerConnection = class extends Peer { constructor(...args) { super(...args); window.testPeers.push(this); } };
         navigator.mediaDevices.getDisplayMedia = async (options) => {
           if (
             window.captureFailure &&
             (!window.failSystemAudioOnly ||
-              (options.audio && options.systemAudio === "include"))
+              (options.audio && options.video.displaySurface !== "browser"))
           )
             throw new DOMException(
               window.captureFailureMessage || "Test ekran yakalama hatası",
@@ -35,7 +38,10 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }, te
           const paint = canvas.getContext("2d");
           paint.fillStyle = "#5865f2";
           paint.fillRect(0, 0, 320, 180);
-          const capture = canvas.captureStream(10);
+          const capture = canvas.captureStream(30);
+          const video = capture.getVideoTracks()[0];
+          const settings = video.getSettings.bind(video);
+          video.getSettings = () => ({ ...settings(), displaySurface: window.captureSurface || "window" });
           setInterval(() => paint.fillRect(0, 0, 320, 180), 100);
           if (options.audio) {
             const context = new AudioContext();
@@ -69,6 +75,7 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }, te
       window.captureFailure = "NotReadableError";
     });
     await a.locator("#share").click();
+    if (await a.locator("#share-dialog").isVisible()) await a.locator("#start-share").click();
     await expect(a.locator("#voice-status")).toContainText(
       "İşletim sistemi ekranı yakalayamadı",
     );
@@ -78,8 +85,11 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }, te
       window.captureFailureMessage = "Could not start audio source";
       window.failSystemAudioOnly = true;
     });
-    await a.locator("#share-audio").check();
     await a.locator("#share").click();
+    await a.locator("#share-audio").check();
+    await a.locator("#share-dialog").evaluate(dialog => dialog.close());
+    await a.locator("#share").click();
+    if (await a.locator("#share-dialog").isVisible()) await a.locator("#start-share").click();
     await expect(a.locator("#voice-status")).toContainText(
       "Windows sistem sesini başlatamadı",
     );
@@ -87,6 +97,8 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }, te
       .getByRole("button", { name: "Sekme sesiyle tekrar dene", exact: true })
       .click();
     await expect(a.locator("#voice-status")).toContainText("Sesli yayın");
+    expect(await a.evaluate(() => window.captureOptions.windowAudio)).toBe("window");
+    expect(await a.evaluate(() => window.captureOptions.audio.restrictOwnAudio)).toBe(true);
     expect(
       await a.evaluate(() => window.captureOptions.video.displaySurface),
     ).toBe("browser");
@@ -96,6 +108,10 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }, te
     expect(
       await a.evaluate(() => window.captureOptions.audio.echoCancellation),
     ).toBe(false);
+    await expect(b.getByRole("button", { name: "Yayını izle", exact: true })).toBeVisible();
+    await expect(b.locator("video")).toBeHidden();
+    expect(await b.locator("audio.screen-audio").evaluate(audio => audio.srcObject)).toBeNull();
+    await b.getByRole("button", { name: "Yayını izle", exact: true }).click();
     await expect
       .poll(() => b.locator("video").evaluate((v) => v.videoWidth))
       .toBeGreaterThan(0);
@@ -153,12 +169,14 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }, te
       .poll(() => b.locator("video").evaluate((v) => v.videoWidth))
       .toBeGreaterThan(0);
     await a.locator("#share").click();
+    if (await a.locator("#share-dialog").isVisible()) await a.locator("#start-share").click();
     expect(
       await a.evaluate(() =>
         window.captureTracks.every((t) => t.readyState === "ended"),
       ),
     ).toBe(true);
     await a.locator("#share").click();
+    if (await a.locator("#share-dialog").isVisible()) await a.locator("#start-share").click();
     await expect(a.locator("#voice-status")).toContainText(
       "Windows sistem sesini başlatamadı",
     );
@@ -168,15 +186,22 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }, te
     await expect(a.locator("#voice-status")).toContainText("Sessiz yayın");
     expect(await a.evaluate(() => window.captureOptions.audio)).toBe(false);
     await a.locator("#share").click();
+    if (await a.locator("#share-dialog").isVisible()) await a.locator("#start-share").click();
     await b.locator("#share").click();
+    if (await b.locator("#share-dialog").isVisible()) await b.locator("#start-share").click();
     await expect(b.locator("#voice-status")).toContainText("Sessiz yayın");
     expect(await b.evaluate(() => window.captureOptions.audio)).toBe(false);
+    await a.getByRole("button", { name: "Yayını izle", exact: true }).click();
     await expect
       .poll(() => a.locator("video").evaluate((v) => v.videoWidth))
       .toBeGreaterThan(0);
     await b.locator("#share").click();
+    if (await b.locator("#share-dialog").isVisible()) await b.locator("#start-share").click();
     await a.evaluate(() => {
+      window.captureFailure = null;
       window.sesliDesktopAudio = true;
+      window.sesliDesktopAudioIsolated = true;
+      window.captureSurface = "monitor";
       const listeners = new Set();
       let timer,
         position = 0;
@@ -221,12 +246,17 @@ test("sesli/sessiz yayın ve kişisel izlemeyi bırakma", async ({ browser }, te
         },
       };
     });
-    await a.locator("#share-audio").check();
     await a.locator("#share").click();
+    await a.locator("#share-audio").check();
+    await a.locator("#share-dialog").evaluate(dialog => dialog.close());
+    await a.locator("#share").click();
+    if (await a.locator("#share-dialog").isVisible()) await a.locator("#start-share").click();
     await expect(a.locator("#voice-status")).toContainText("Sesli yayın");
-    expect(await a.evaluate(() => window.captureOptions.audio)).toBe(false);
+    expect(await a.evaluate(() => window.captureOptions.systemAudio)).toBe("exclude");
+    await b.getByRole("button", { name: "Yayını izle", exact: true }).click();
     await expect.poll(energy).toBeGreaterThan(0.0001);
     await a.locator("#share").click();
+    if (await a.locator("#share-dialog").isVisible()) await a.locator("#start-share").click();
     expect(await a.evaluate(() => window.nativeAudioStopped)).toBe(true);
     await a.evaluate(() => window.captureContext?.close());
   } finally {

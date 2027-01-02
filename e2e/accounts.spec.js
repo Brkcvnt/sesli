@@ -1,6 +1,5 @@
 import { test, expect } from "@playwright/test";
 import { createApp } from "../server.js";
-
 test("Burak ve Mert aynı tarayıcıda ayrı sunucu ve ayarlarla açılır", async ({
   page,
 }) => {
@@ -42,7 +41,9 @@ test("Burak ve Mert aynı tarayıcıda ayrı sunucu ve ayarlarla açılır", asy
     await page.locator(".audio-settings summary").click();
     await page.locator("#quality").selectOption("1080");
     await page.locator("#noise").uncheck();
+    await page.evaluate(() => document.getElementById("share-dialog").showModal());
     await page.locator("#share-audio").check();
+    await page.keyboard.press("Escape");
     await expect
       .poll(() =>
         page.evaluate(async () => {

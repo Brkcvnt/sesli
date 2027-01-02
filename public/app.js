@@ -3,7 +3,7 @@ let voiceRoom = "salon",
 import { authenticate } from "./account.js";
 import { mobilePane } from "./navigation.js";
 import { createMicrophone } from "./audio.js";
-import { startSystemAudio } from "./native-audio.js";
+import { isolatedDesktopAudio, startSystemAudio } from "./native-audio.js";
 import { voiceCue } from "./voice-cue.js";
 import { androidVoice } from "./android.js";
 import { startAndroidScreen } from "./android-screen.js";
@@ -945,7 +945,6 @@ async function shareScreen(preferTab = false) {
   const height = Number($("quality").value);
   const version = generation;
   const withAudio = $("share-audio").checked;
-  const useNativeAudio = withAudio && !preferTab && !!window.sesliDesktopAudio && !!window.chrome?.webview;
   const request = new AbortController();
   displayRequest = request;
   $("share").disabled = true;
@@ -969,8 +968,9 @@ async function shareScreen(preferTab = false) {
         width: { ideal: (height * 16) / 9, max: (height * 16) / 9 },
         frameRate: { ideal: Number($("fps").value), max: Number($("fps").value) },
       },
-      audio: withAudio && !useNativeAudio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : false,
-      systemAudio: withAudio && !preferTab && !useNativeAudio ? "include" : "exclude",
+      audio: withAudio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, restrictOwnAudio: true } : false,
+      systemAudio: "exclude",
+      windowAudio: "window",
       selfBrowserSurface: "exclude",
     });
     }
@@ -982,7 +982,8 @@ async function shareScreen(preferTab = false) {
     display = track;
     layout.preview(track);
     capturing = false;
-    if (useNativeAudio) {
+    // Never substitute whole-system capture for a selected window or tab.
+    if (withAudio && track.getSettings().displaySurface === "monitor" && isolatedDesktopAudio()) {
       const captured = await startSystemAudio(request.signal);
       if (version !== generation || display !== track) { captured.stop(); return; }
       nativeDisplayAudio = captured;
@@ -1012,7 +1013,7 @@ async function shareScreen(preferTab = false) {
       " · " +
       Math.round(settings.frameRate || Number($("fps").value)) +
       " FPS · " + (displayAudio ? "Sesli yayın" : "Sessiz yayın");
-    if (withAudio && !displayAudio) toast(window.sesliAndroidScreen ? "Ekran sesi Android 10 ve üzerinde kullanılabilir. Yayın şu an sessiz." : "Tarayıcı ses vermedi. Ses paylaşımını açarak yeniden dene; yayın şu an sessiz.");
+    if (withAudio && !displayAudio) toast(window.sesliAndroidScreen ? "Ekran sesi Android 10 ve üzerinde kullanılabilir. Yayın şu an sessiz." : "Seçilen kaynağın sesi alınamadı; yayın sessiz. Güncel Chrome/Edge ile kaynak sesini açarak tekrar dene. Diğer uygulamaların sesi paylaşılmadı.");
   } catch (error) {
     if (version !== generation) return;
     endShare();
@@ -1032,7 +1033,8 @@ async function shareScreen(preferTab = false) {
     $("share").disabled = false;
   }
 }
-$("share").onclick = () => shareScreen();
+$("share").onclick = () => display ? endShare() : $("share-dialog").showModal();
+$("start-share").onclick = () => { $("share-dialog").close(); shareScreen(); };
 $("retry-share-tab").onclick = () => {
   $("share-audio").checked = true;
   saveSettings();
