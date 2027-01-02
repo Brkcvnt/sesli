@@ -4,15 +4,16 @@ export function isolatedDesktopAudio() {
   return !!window.chrome?.webview && (window.sesliDesktopAudioIsolated === true ||
     (window.sesliDesktopAudio === true && ["windows-x64", "windows-arm64"].includes(client?.platform) && client.version === "0.5.7"));
 }
-export async function startSystemAudio(signal) {
+export async function startSystemAudio(signal, captureId) {
   const bridge = window.chrome?.webview;
   if (!isolatedDesktopAudio()) throw Error("Görüşme sesini dışarıda bırakan ses paylaşımı için Windows uygulamasını güncelle.");
   const id = crypto.randomUUID();
   const context = new AudioContext({ sampleRate: 48000 });
-  let node, destination, onMessage, onSharedBuffer, sharedBuffer, onAbort, started = false, stopped = false;
+  let node, destination, onMessage, onSharedBuffer, sharedBuffer, onAbort, timer, started = false, stopped = false;
   function stop() {
     if (stopped) return;
     stopped = true;
+    clearTimeout(timer);
     signal?.removeEventListener("abort", onAbort);
     if (onMessage) bridge.removeEventListener("message", onMessage);
     if (onSharedBuffer) bridge.removeEventListener("sharedbufferreceived", onSharedBuffer);
@@ -37,6 +38,7 @@ export async function startSystemAudio(signal) {
         if (data.type === "systemAudioReady") {
           if (data.sampleRate !== 48000 || data.channels !== 2) return reject(Error("Sistem sesi biçimi desteklenmiyor."));
           started = true;
+          clearTimeout(timer);
           resolve();
         } else if (data.type === "systemAudioData" && started) {
           try {
@@ -71,7 +73,8 @@ export async function startSystemAudio(signal) {
       bridge.addEventListener("message", onMessage);
       bridge.addEventListener("sharedbufferreceived", onSharedBuffer);
       signal?.addEventListener("abort", onAbort, { once: true });
-      bridge.postMessage({ type: "startSystemAudio", id, sharedBuffer: typeof bridge.releaseBuffer === "function" });
+      timer = setTimeout(() => onMessage({ data: { type: "systemAudioError", id, message: "Windows kaynak sesi zamanında başlatılamadı." } }), 15000);
+      bridge.postMessage({ type: "startSystemAudio", id, ...(captureId ? { captureId } : {}), sharedBuffer: typeof bridge.releaseBuffer === "function" });
     });
     return capture;
   } catch (error) { stop(); throw error; }

@@ -4,6 +4,7 @@ import { authenticate } from "./account.js";
 import { mobilePane } from "./navigation.js";
 import { createMicrophone } from "./audio.js";
 import { isolatedDesktopAudio, startSystemAudio } from "./native-audio.js";
+import { startWindowsScreen } from "./windows-screen.js";
 import { voiceCue } from "./voice-cue.js";
 import { androidVoice } from "./android.js";
 import { startAndroidScreen } from "./android-screen.js";
@@ -952,8 +953,9 @@ async function shareScreen(preferTab = false) {
   let capturing = true;
   try {
     let media;
-    if (window.sesliAndroidScreen) {
-      const captured = await startAndroidScreen({ audio: withAudio, height, fps: Number($("fps").value) }, request.signal);
+    if (window.sesliWindowsScreen || window.sesliAndroidScreen) {
+      const start = window.sesliWindowsScreen ? startWindowsScreen : startAndroidScreen;
+      const captured = await start({ audio: withAudio, height, fps: Number($("fps").value) }, request.signal);
       if (request.signal.aborted || version !== generation || !stream) { captured.stop(); return; }
       nativeDisplayAudio = captured;
       captured.onerror = error => { if (nativeDisplayAudio === captured) { endShare(); if (error.name !== "AbortError") toast(error.message); } };

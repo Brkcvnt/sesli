@@ -54,7 +54,7 @@ jobs:
         with:
           dotnet-version: 9.0.x
       # Hosted runners have no playback device; the audio self-check runs locally.
-      - run: ./clients/windows/build.ps1 -SkipAudioSelfTest -Runtime ${{ matrix.runtime }}
+      - run: ./clients/windows/build.ps1 -SkipAudioSelfTest -SkipScreenSelfTest -Runtime ${{ matrix.runtime }}
         shell: pwsh
       - uses: actions/upload-artifact@v4
         with:

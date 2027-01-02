@@ -1,5 +1,28 @@
 import { test, expect } from "@playwright/test";
 
+test("kurulumda kapatılan otomatik kontrol elle güncellemeyi engellemez", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.sesliClient = { platform: "windows-x64", version: "0.5.7", autoCheckUpdates: false };
+  });
+  let checks = 0;
+  await page.route("**/api/updates", route => {
+    checks++;
+    return route.fulfill({ json: { version: "0.5.7", assets: {} } });
+  });
+  await page.goto("/");
+  await page.locator("#welcome").waitFor({ state: "visible" });
+  await page.evaluate(() => window.dispatchEvent(new Event("sesli-client-ready")));
+  await page.locator("#name-input").fill("Manual" + Date.now());
+  await page.locator("[name=password]").fill("123456");
+  await page.getByRole("tab", { name: "Hesap aç", exact: true }).click();
+  await page.getByRole("button", { name: "Hesap aç" }).click();
+  await expect(page.locator("#connection")).toHaveText("Çevrimiçi");
+  expect(checks).toBe(0);
+  await page.locator("#check-updates").click();
+  await expect(page.locator("#updates-status")).toContainText("Uygulaman güncel");
+  expect(checks).toBe(1);
+});
+
 test("uygulama açılışında yeni sürüm gösterilir ve kurulum native istemciye aktarılır", async ({ page }) => {
   await page.addInitScript(() => {
     window.sesliClient = { platform: "windows-x64", version: "0.4.0" };

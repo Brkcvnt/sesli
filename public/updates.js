@@ -11,6 +11,7 @@ function show() { if (!el("updates-dialog").open) el("updates-dialog").showModal
 async function check(manual = false) {
   if (checking) return;
   client = window.sesliClient;
+  if (!manual && client?.autoCheckUpdates === false) return;
   if (!client) {
     if (manual) { el("updates-status").textContent = "Web sürümü sunucudan güncellenir. Eski masaüstü/APK istemcisini yeni güncelleme özelliği için bir kez indirme sayfasından kurmalısın."; show(); }
     return;
