@@ -7,7 +7,7 @@ using System.Windows.Forms;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 [assembly: AssemblyProduct("Sesli")]
-[assembly: AssemblyVersion("0.5.8.0")]
+[assembly: AssemblyVersion("0.5.9.0")]
 class Install {
     const string RegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Sesli";
     static string InstallDirectory { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Sesli"); } }

@@ -51,7 +51,7 @@ export async function startWindowsScreen({ audio, height, fps }, signal) {
             announced = true;
             clearTimeout(timer); timer = setTimeout(() => fail(Error("Seçilen kaynaktan görüntü gelmedi. Pencereyi açıp yeniden dene.")), 10000);
           } else if (data.type === "nativeScreenError" || data.type === "nativeScreenEnded") {
-            fail(new DOMException(data.message || "Ekran paylaşımı durduruldu.", data.type === "nativeScreenEnded" ? "AbortError" : "NotReadableError"));
+            fail(new DOMException(data.message || "Ekran paylaşımı durduruldu.", data.type === "nativeScreenEnded" ? "AbortError" : "NativeCaptureError"));
           }
         } catch (error) { fail(error); }
       };

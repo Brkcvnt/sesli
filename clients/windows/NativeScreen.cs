@@ -29,6 +29,8 @@ sealed class NativeScreen : IDisposable {
     GraphicsCaptureSession session;
     GraphicsCaptureItem item;
     CoreWebView2SharedBuffer buffer;
+    IntPtr pixels;
+    ulong pixelCapacity;
     Form picker;
     SizeInt32 poolSize;
     long sequence, waiting, nextFrame, lastSent;
@@ -75,6 +77,9 @@ sealed class NativeScreen : IDisposable {
             source = selected;
         }
         picker = null;
+        StartCapture();
+    }
+    void StartCapture() {
         if (Volatile.Read(ref disposed) != 0) throw new OperationCanceledException();
         if (!source.Valid()) throw new InvalidOperationException("Seçilen pencere kapandı.");
         item = CaptureItem(source.Handle, source.Monitor);
@@ -82,6 +87,9 @@ sealed class NativeScreen : IDisposable {
         if (poolSize.Width < 1 || poolSize.Height < 1 || poolSize.Width > 16384 || poolSize.Height > 16384) throw new InvalidOperationException("Ekran boyutu desteklenmiyor.");
         device = CreateDevice();
         buffer = web.CoreWebView2.Environment.CreateSharedBuffer((ulong)(height * height * 16 / 9 * 4));
+        // WebView2 COM properties belong to the UI thread; the worker only uses mapped memory.
+        pixels = buffer.Buffer;
+        pixelCapacity = buffer.Size;
         web.CoreWebView2.PostSharedBufferToScript(buffer, CoreWebView2SharedBufferAccess.ReadOnly, JsonSerializer.Serialize(new { type = "nativeScreenBuffer", id = Id }));
         pool = Direct3D11CaptureFramePool.CreateFreeThreaded(device, DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, poolSize);
         pool.FrameArrived += FrameArrived;
@@ -118,7 +126,7 @@ sealed class NativeScreen : IDisposable {
                     long current;
                     lock (gate) {
                         if (disposed != 0) return;
-                        CopyPixels(bitmap, sourceWidth, sourceHeight, size.Width, size.Height, buffer.Buffer, buffer.Size);
+                        CopyPixels(bitmap, sourceWidth, sourceHeight, size.Width, size.Height, pixels, pixelCapacity);
                         current = ++sequence; Interlocked.Exchange(ref waiting, current); Interlocked.Exchange(ref lastSent, now);
                     }
                     Post(() => send(new { type = "nativeScreenFrame", id = Id, sequence = current, width = size.Width, height = size.Height, byteLength = size.Width * size.Height * 4 }));
@@ -130,7 +138,7 @@ sealed class NativeScreen : IDisposable {
                     poolSize = resized; pool.Recreate(device, DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, poolSize);
                 }
             }
-        } catch (Exception) { if (Volatile.Read(ref disposed) == 0) Fail("Windows ekran görüntüsü alınamadı. Kaynağı yeniden seç."); }
+        } catch (Exception error) { if (Volatile.Read(ref disposed) == 0) Fail("Windows ekran karesi alınamadı (" + error.HResult.ToString("X8") + "). Kaynağı yeniden seç."); }
         finally { Interlocked.Exchange(ref busy, 0); }
     }
     void Post(Action action) {
@@ -147,6 +155,7 @@ sealed class NativeScreen : IDisposable {
             if (pool != null) pool.FrameArrived -= FrameArrived;
             session?.Dispose(); pool?.Dispose(); device?.Dispose(); buffer?.Dispose();
             session = null; pool = null; device = null; buffer = null;
+            pixels = IntPtr.Zero; pixelCapacity = 0;
         }
     }
     internal static Size Fit(int width, int height, int maximum) {
@@ -218,11 +227,54 @@ sealed class NativeScreen : IDisposable {
                             }
                         }
                     }
+                    await BridgeSelfTest(testWindow);
                 } catch (Exception error) { failure = error; }
                 finally { testWindow.Close(); }
             };
             Application.Run(testWindow);
             if (failure != null) throw failure;
+        }
+    }
+    static async Task BridgeSelfTest(Form testWindow) {
+        using (var web = new WebView2 { Dock = DockStyle.Fill }) {
+            testWindow.Controls.Add(web);
+            var completed = new TaskCompletionSource<bool>();
+            string testProfile = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Sesli-Screen-Bridge-Test");
+            await web.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null, testProfile));
+            NativeScreen capture = null;
+            web.CoreWebView2.WebMessageReceived += (sender, args) => {
+                try {
+                    using (var json = JsonDocument.Parse(args.WebMessageAsJson)) {
+                        var message = json.RootElement;
+                        if (message.GetProperty("type").GetString() == "frame") {
+                            capture.Acknowledge(message.GetProperty("sequence").GetInt64());
+                            if (message.GetProperty("red").GetInt32() < 200 || message.GetProperty("alpha").GetInt32() != 255) throw new Exception("WebView görüntü tamponu hatalı.");
+                            completed.TrySetResult(true);
+                        } else if (message.GetProperty("type").GetString() == "ready") {
+                            capture = new NativeScreen(testWindow, web, value => web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(value)),
+                                () => completed.TrySetException(new Exception("Gerçek WebView görüntü aktarımı başarısız.")), Guid.NewGuid().ToString(), 720, 30, false);
+                            capture.source = new Source { Handle = testWindow.Handle, ProcessId = (uint)Environment.ProcessId };
+                            capture.StartCapture();
+                        } else completed.TrySetException(new Exception("WebView tamponu okunamadı."));
+                    }
+                } catch (Exception error) { completed.TrySetException(error); }
+            };
+            web.CoreWebView2.ProcessFailed += (s, e) => completed.TrySetException(new Exception("WebView görüntü işlemi kapandı."));
+            web.NavigateToString(@"<!doctype html><body style='margin:0;background:red'><script>
+let pixels;
+chrome.webview.addEventListener('sharedbufferreceived', event => { pixels = event.getBuffer(); });
+chrome.webview.addEventListener('message', ({data}) => {
+  if(data.type !== 'nativeScreenFrame') return;
+  try {
+    const image = new ImageData(new Uint8ClampedArray(pixels,0,data.byteLength),data.width,data.height);
+    const at = (Math.floor(data.height/2)*data.width+Math.floor(data.width/2))*4;
+    chrome.webview.postMessage({type:'frame',sequence:data.sequence,red:image.data[at],alpha:image.data[at+3]});
+  } catch { chrome.webview.postMessage({type:'error'}); }
+});
+addEventListener('load',()=>setTimeout(()=>chrome.webview.postMessage({type:'ready'}),200));
+</script>");
+            try { await completed.Task.WaitAsync(TimeSpan.FromSeconds(10)); Console.WriteLine("Gerçek WebView paylaşımlı bellek aktarımı doğrulandı."); }
+            finally { capture?.Dispose(); testWindow.Controls.Remove(web); }
         }
     }
     static unsafe void CopyPixels(SoftwareBitmap bitmap, int width, int height, int outputWidth, int outputHeight, IntPtr target, ulong targetLength) {

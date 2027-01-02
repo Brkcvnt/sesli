@@ -1,13 +1,10 @@
-# Sesli 0.5.8
+# Sesli 0.5.9
 
-- Windows uygulaması ekran ve pencere paylaşımında Windows Graphics Capture kullanır. Tarayıcı ekran yakalaması başlatılmaz; Chrome/Edge paylaşım çubuğu çıkmaz. Windows'un yerel yakalama çerçevesi korunur.
-- Yerel kaynak seçimi, 720p/1080p ve 30/60 FPS seçenekleri desteklenir. Kareler Base64/JPEG yerine sınırlı, salt okunur paylaşımlı bellekten iletilir.
-- Pencere sesi seçilen uygulamanın işlem ağacına bağlıdır. Tüm ekran sesinde Sesli'nin kendi işlem ağacı dışlanır. Pencere kapanınca veya görüşmeden ayrılınca görüntü ve ses kaynakları kapatılır.
-- Yayına yalnızca “Yayını izle” ile girilir. Ses paylaşımı seçeneği ekran paylaşım penceresinde bulunur; desteklenmeyen kaynakta tüm bilgisayar sesine geçilmez.
-- Windows simgesi gömülü şeffaf kaynaktan yüklenir. Kurulumda gizlilik metni okunabilir ve otomatik güncelleme kontrolü tercihi saklanır; elle güncelleme kullanılmaya devam eder.
+- Windows yerel ekran paylaşımında WebView2 tamponuna yanlış iş parçacığından erişilmesi düzeltildi. Tampon adresi ve boyutu ana arayüz iş parçacığında alınır; yakalama işçisi yalnızca kilit altında tutulan eşlenmiş belleğe yazar.
+- Windows yakalama hataları genel ekran kayıt izni uyarısıyla gizlenmez; yerel hata ve hata kodu gösterilir. Hata sonrası kaynak seçip yeniden paylaşma korunur.
+- Gerçek WebView2 denetimi, salt okunur paylaşımlı tampon ve Windows Graphics Capture yolunu birlikte sınayan donanım öz denetimi eklendi. Önce hata tekrarlandı, düzeltmeden sonra aynı test geçti.
+- Ekran/pencere sesi, Sesli işlem ağacının sistem sesinden dışlanması, 720p/1080p ve 30/60 FPS seçenekleri korunur. Tarayıcının ekran paylaşımı yolu başlatılmaz; Windows yakalama çerçevesi korunur.
 
-Doğrulama: PostgreSQL dahil 46 test ve 43 Playwright testi. Yerel Windows testinde 30 FPS hedefinde 59, 60 FPS hedefinde 108 kare / 2 saniye yakalandı; RGBA renkleri doğrulandı. Kaynak işlem sesi alınırken Sesli dışlanan yakalamada test tonu sıfır ölçüldü. Gerçek FPS donanıma ve kaynağa bağlıdır. Birden çok penceresi olan uygulamalarda ses işlem ağacı düzeyinde ayrılır.
+Bu düzeltme için Windows uygulamasını v0.5.9'a güncellemek gerekir. Web sayfasını yenilemek tek başına eski Windows ikilisini değiştirmez.
 
-Windows x64 ve ARM64 paketleri Ed25519 güncelleme imzalarıyla doğrulanır; Authenticode imzası yoktur. APK ve Flatpak mevcut kalıcı imza anahtarlarıyla yayınlanır. Ücretli hizmet eklenmedi; parola alt sınırı ve mevcut API/Socket.IO sözleşmeleri korunur.
-
-[Gizlilik politikası](https://brkcvnt.github.io/sesli/gizlilik.html) · [Code signing policy](https://brkcvnt.github.io/sesli/code-signing.html)
+Windows x64 ve ARM64 güncellemeleri mevcut Ed25519 anahtarıyla doğrulanır. Authenticode imzası yoktur. Parola alt sınırı, mevcut güvenlik kontrolleri ve API/Socket.IO sözleşmeleri değiştirilmedi.

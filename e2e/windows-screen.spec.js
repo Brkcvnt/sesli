@@ -83,6 +83,8 @@ test("Windows uygulamasında paylaş düğmesi tarayıcı yerine yerel yakalamay
       postMessage(command) {
         if (command.type === "nativeScreenStart") {
           window.nativeStarts = (window.nativeStarts || 0) + 1; id = command.id;
+          window.nativeStopped = false;
+          if (window.nativeFailure) { receive({ data: { type: "nativeScreenError", id, message: "Windows ekran karesi alınamadı (8001010E)." } }); return; }
           const pixels = new ArrayBuffer(16); new Uint8Array(pixels).fill(255);
           onBuffer({ additionalData: { type: "nativeScreenBuffer", id }, getBuffer: () => pixels });
           receive({ data: { type: "nativeScreenReady", id, fps: command.fps, surface: "window" } });
@@ -102,11 +104,18 @@ test("Windows uygulamasında paylaş düğmesi tarayıcı yerine yerel yakalamay
   await page.getByRole("button", { name: "Oluştur", exact: true }).click();
   await expect(page.locator("#server-name")).toHaveText("Yerel yayın testi");
   await page.locator("#rooms .room").filter({ hasText: "Sohbet Salonu" }).click();
+  await page.evaluate(() => window.nativeFailure = true);
+  await page.locator("#share").click();
+  await page.locator("#start-share").click();
+  await expect(page.locator("#voice-status")).toContainText("8001010E");
+  await expect(page.locator("#voice-status")).not.toContainText("Ekran kayıt iznini kontrol et");
+  await expect(page.locator("#share")).toBeEnabled();
+  await page.evaluate(() => window.nativeFailure = false);
   await page.locator("#share").click();
   await expect(page.locator("#share-dialog")).toBeVisible();
   await page.locator("#start-share").click();
   await expect(page.locator("#voice-status")).toContainText("Sessiz yayın");
-  expect(await page.evaluate(() => window.nativeStarts)).toBe(1);
+  expect(await page.evaluate(() => window.nativeStarts)).toBe(2);
   expect(await page.evaluate(() => !!window.browserCaptureCalled)).toBe(false);
   await page.locator("#share").click();
   expect(await page.evaluate(() => window.nativeStopped)).toBe(true);
